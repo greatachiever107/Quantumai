@@ -55,12 +55,6 @@ def read(path):
     return pd.read_csv(path) if Path(path).exists() else None
 
 
-def opt(row, key):
-    """Optional numeric column -> float, or None when the column/value is missing."""
-    v = row.get(key)
-    return None if v is None or pd.isna(v) else float(v)
-
-
 class Forecast(BaseModel):
     ticker: str
     recent_vol_ann_pct: float
@@ -70,8 +64,6 @@ class Forecast(BaseModel):
     earnings_in_window: bool
     next_earnings: str | None = None
     regime: str | None = None          # Calm / Normal / Elevated / High (vs the stock's own history)
-    forecast_low_ann_pct: float | None = None    # 80% range from walk-forward calibration
-    forecast_high_ann_pct: float | None = None   # (None until model_volatility_v3.py has been run)
     is_fund: bool = False
 
 
@@ -162,15 +154,12 @@ def forecasts():
         typical_daily_move_pct=r["typical_daily_move_pct"],
         earnings_in_window=bool(r.get("earnings_in_window", False)),
         next_earnings=None if pd.isna(r.get("next_earnings")) else str(r["next_earnings"]),
-        regime=regime(r["Ticker"], r["typical_daily_move_pct"], px), is_fund=r["Ticker"] in FUNDS,
-        forecast_low_ann_pct=opt(r, "forecast_low_ann_pct"),
-        forecast_high_ann_pct=opt(r, "forecast_high_ann_pct"))
+        regime=regime(r["Ticker"], r["typical_daily_move_pct"], px), is_fund=r["Ticker"] in FUNDS)
         for _, r in f.iterrows()]
     as_of = str(px["Date"].max().date()) if px is not None else None
     return ForecastsResponse(
         data_mode="live-data", as_of=as_of, items=items,
-        note="Forecasts the SIZE of price swings, not direction. Educational; not financial advice. "
-             "The range is where realised volatility landed 80% of the time in backtests.")
+        note="Forecasts the SIZE of price swings, not direction. Educational; not financial advice.")
 
 
 @app.get("/api/v1/forecasts/{ticker}", response_model=Forecast)
@@ -227,16 +216,6 @@ def models_summary():
     s = s.rename(columns={s.columns[0]: "method"})
     return {"data_mode": "live-data", "note": "Walk-forward backtest; lower MAE/QLIKE is better.",
             "items": json.loads(s.to_json(orient="records"))}
-
-
-@app.get("/api/v1/models/calibration")
-def models_calibration():
-    """How well the 80% forecast ranges held up out-of-sample (target coverage = 80)."""
-    s = read(P / "interval_calibration.csv")
-    return {"data_mode": "none" if s is None else "live-data",
-            "note": "Quantiles are learned from earlier periods only and scored on later ones. "
-                    "Coverage well below 80 means the range is too narrow in that situation.",
-            "items": [] if s is None else json.loads(s.to_json(orient="records"))}
 
 
 @app.get("/api/v1/calendar")
@@ -547,7 +526,11 @@ def frankfurter_cbk():
 
 
 def parse_kes(raw):
-    """Normalise to KES per 1 unit of foreign currency. Accepts the list and the dict response shapes."""
+    """KES per 1 unit of each foreign currency.
+
+    The CBK feed (via Frankfurter) quotes every currency against the euro, e.g. 1 EUR = 143.73 KES and
+    1 EUR = 1.106 USD, so we derive KES per USD = 143.73 / 1.106. Rows quoted directly against KES, and the
+    older dict layout, are handled too. Tiny values are also given per 100 or 1000 units for readability."""
     if isinstance(raw, list):
         items = raw
     elif isinstance(raw, dict) and isinstance(raw.get("rates"), list):
@@ -557,7 +540,7 @@ def parse_kes(raw):
                  for k, v in raw["rates"].items() if not isinstance(v, dict)]
     else:
         items = []
-    out = {}
+    by_base = {}
     for it in items:
         if not isinstance(it, dict):
             continue
@@ -567,43 +550,32 @@ def parse_kes(raw):
             rate = float(it.get("rate"))
         except (TypeError, ValueError):
             continue
-        if rate <= 0:
-            continue
-        if base == "KES" and quote and quote != "KES":
-            cur, kes = quote, 1 / rate
-        elif quote == "KES" and base:
-            cur, kes = base, rate
-        else:
-            continue
-        out[cur] = {"currency": cur, "kes_per_unit": round(kes, 4), "date": it.get("date")}
-    # The feed quotes every currency against one base (e.g. 1 EUR = x USD, 1 EUR = 145.34 KES).
-    # Cross-rate: KES per 1 unit of X = (KES per base) / (X per base). Direct KES pairs above win.
-    by_base = {}
-    for it in items:
-        if isinstance(it, dict):
-            b = str(it.get("base") or "").upper()
-            q = str(it.get("quote") or it.get("target") or it.get("currency") or "").upper()
-            try:
-                r = float(it.get("rate"))
-            except (TypeError, ValueError):
-                continue
-            if b and q and r > 0:
-                by_base.setdefault(b, {})[q] = (r, it.get("date"))
-    for b, quotes in by_base.items():
-        if b == "KES" or "KES" not in quotes:
-            continue
-        kes_per_base, date = quotes["KES"]
-        out.setdefault(b, {"currency": b, "kes_per_unit": round(kes_per_base, 4), "date": date})
-        for q, (r, d) in quotes.items():
-            if q not in ("KES", b):
-                out.setdefault(q, {"currency": q, "kes_per_unit": round(kes_per_base / r, 4), "date": d})
+        if base and quote and rate > 0:
+            by_base.setdefault(base, {})[quote] = (rate, it.get("date"))
+    out = {}
+
+    def put(cur, kes, date):
+        if cur != "KES" and cur not in out and kes > 0:
+            unit = 1 if kes >= 1 else 100 if kes >= 0.1 else 1000
+            out[cur] = {"currency": cur, "kes_per_unit": round(kes, 6), "unit": unit,
+                        "kes_for_unit": round(kes * unit, 4), "date": date}
+
+    for base, q in by_base.items():
+        if base != "KES" and "KES" in q:                       # e.g. base EUR: 1 EUR = 143.73 KES
+            kes_per_base, date = q["KES"]
+            put(base, kes_per_base, date)
+            for cur, (r, d) in q.items():
+                put(cur, kes_per_base / r, d)                  # 1 cur = (KES per base) / (cur per base)
+        elif base == "KES":                                    # direct: 1 KES = r units of cur
+            for cur, (r, d) in q.items():
+                put(cur, 1 / r, d)
     return sorted(out.values(), key=lambda x: x["currency"])
 
 
 @app.get("/api/v1/fx/kes")
 def fx_kes():
     base = {"source": "Central Bank of Kenya indicative rates via the Frankfurter API", "frequency": "end-of-day (daily indicative)",
-            "note": "Indicative rates, not executable broker quotes."}
+            "note": "Indicative rates derived from the CBK feed (quoted against the euro), not executable broker quotes."}
     if time.time() - _kes["at"] > KES_TTL:
         try:
             raw = frankfurter_cbk()

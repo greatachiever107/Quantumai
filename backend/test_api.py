@@ -45,32 +45,6 @@ def test_live_data_and_validation(tmp_path):
     assert c.get("/api/v1/forecasts/TSLA").json()["ticker"] == "TSLA"
 
 
-def test_forecast_range_and_calibration(tmp_path):
-    (tmp_path / "output/processed").mkdir(parents=True)
-    (tmp_path / "data").mkdir()
-    d = pd.bdate_range("2025-01-01", periods=400)
-    pd.DataFrame({"Date": d, "Open": 1.0, "High": 1.1, "Low": 0.9, "Close": 1.0, "Volume": 5,
-                  "Ticker": "TSLA", "daily_return_pct": [0.1, -0.2] * 200}).to_csv(
-        tmp_path / "data/stocks.csv", index=False)
-    base = {"Ticker": ["TSLA"], "recent_20d_vol_ann_pct": [30.0], "forecast_5d_vol_ann_pct": [45.0],
-            "forecast_vs_recent_pct": [50.0], "typical_daily_move_pct": [2.8],
-            "earnings_in_window": [True]}
-    fc = tmp_path / "output/processed/volatility_forecast.csv"
-    pd.DataFrame(base).to_csv(fc, index=False)
-    c, _ = client(tmp_path)
-    assert c.get("/api/v1/forecasts/TSLA").json()["forecast_low_ann_pct"] is None   # old CSVs still work
-    assert c.get("/api/v1/models/calibration").json()["data_mode"] == "none"
-    pd.DataFrame({**base, "forecast_low_ann_pct": [22.0], "forecast_high_ann_pct": [90.0]}).to_csv(fc, index=False)
-    pd.DataFrame({"window": ["normal"], "n": [100], "q10": [-0.7], "q90": [0.4],
-                  "oos_coverage_pct": [82.0]}).to_csv(
-        tmp_path / "output/processed/interval_calibration.csv", index=False)
-    c, _ = client(tmp_path)
-    f = c.get("/api/v1/forecasts/TSLA").json()
-    assert f["forecast_low_ann_pct"] == 22.0 and f["forecast_high_ann_pct"] == 90.0
-    j = c.get("/api/v1/models/calibration").json()
-    assert j["data_mode"] == "live-data" and j["items"][0]["oos_coverage_pct"] == 82.0
-
-
 def test_watchlist_persists_and_validates(tmp_path):
     c, _ = client(tmp_path)
     assert c.put("/api/v1/watchlist", json={"tickers": ["aapl", "AAPL", "nvda"]}).json()["tickers"] == ["AAPL", "NVDA"]
@@ -262,10 +236,14 @@ def test_news_summary_is_rule_based():
     assert "2 headlines: 1 positive, 1 negative" in s and "AAPL (2)" in s
 
 
-def test_kes_cross_rates_from_eur_based_feed():
+def test_kes_derived_from_euro_based_cbk_feed():
     from backend.main import parse_kes
-    raw = [{"date": "2026-10-23", "base": "EUR", "quote": q, "rate": r}
-           for q, r in [("EUR", 1.0), ("GBP", 0.83731), ("JPY", 175.91), ("KES", 145.34), ("USD", 1.1189)]]
-    got = {i["currency"]: i["kes_per_unit"] for i in parse_kes(raw)}
-    assert got["EUR"] == 145.34 and abs(got["USD"] - 129.9) < 0.1 and abs(got["GBP"] - 173.6) < 0.1
-    assert abs(got["JPY"] - 0.8262) < 0.001 and "KES" not in got
+    eur = [{"date": "2026-11-13", "base": "EUR", "quote": q, "rate": r} for q, r in
+           [("KES", 143.73), ("USD", 1.106), ("EUR", 1.0), ("GBP", 0.83608), ("JPY", 176.94), ("UGX", 4550.49), ("AED", 4.0625)]]
+    got = {i["currency"]: i for i in parse_kes(eur)}
+    assert abs(got["USD"]["kes_per_unit"] - 129.9548) < 0.001                 # 143.73 / 1.106
+    assert abs(got["EUR"]["kes_per_unit"] - 143.73) < 1e-9 and "KES" not in got
+    assert got["JPY"]["unit"] == 100 and abs(got["JPY"]["kes_for_unit"] - 81.2308) < 0.001   # per 100 JPY
+    assert got["UGX"]["unit"] == 1000 and got["GBP"]["unit"] == 1
+    assert got["USD"]["date"] == "2026-11-13"
+    assert parse_kes([{"base": "EUR", "quote": "USD", "rate": 1.1}]) == []     # no KES row -> cannot derive, never guesses

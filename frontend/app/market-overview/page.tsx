@@ -11,7 +11,7 @@ type Ov = { data_mode: string; as_of: string; spy_recent_vol_ann_pct: number | n
 export default function Overview() {
   const [o, setO] = useState<Ov | null>(null);
   const [err, setErr] = useState("");
-  const [kes, setKes] = useState<{ data_mode: string; note: string; items: { currency: string; kes_per_unit: number; date: string | null }[] } | null>(null);
+  const [kes, setKes] = useState<{ data_mode: string; note: string; items: { currency: string; kes_per_unit: number; unit?: number; kes_for_unit?: number; date: string | null }[] } | null>(null);
   useEffect(() => {
     get<Ov>("/overview").then(setO).catch((e) => setErr(e.message));
     get<NonNullable<typeof kes>>("/fx/kes").then(setKes).catch(() => {});
@@ -41,16 +41,16 @@ export default function Overview() {
             {kes.data_mode === "none" ? <div className="text-sm text-mute">{kes.note}</div> : (
               <div className="flex flex-wrap gap-6">
                 {(() => {
-                  const pref = ["USD", "EUR", "GBP", "JPY"].map((c) => kes.items.find((i) => i.currency === c)).filter((x): x is NonNullable<typeof x> => Boolean(x));
+                  const pref = ["USD", "EUR", "GBP", "JPY", "UGX", "TZS", "RWF", "ZAR"].map((c) => kes.items.find((i) => i.currency === c)).filter((x): x is NonNullable<typeof x> => Boolean(x));
                   return pref.length >= 2 ? pref : kes.items.slice(0, 8);   // show whatever the feed returned
                 })().map((i) => (
-                  <div key={i!.currency}><div className="text-xs text-mute">KES per {i!.currency}</div>
-                    <div className="text-xl font-semibold">{i!.kes_per_unit.toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>
+                  <div key={i!.currency}><div className="text-xs text-mute">KES per {(i!.unit ?? 1) > 1 ? `${i!.unit} ` : ""}{i!.currency}</div>
+                    <div className="text-xl font-semibold">{(i!.kes_for_unit ?? i!.kes_per_unit).toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>
                     <div className="text-xs text-mute">{i!.date ?? ""}</div></div>))}
               </div>)}
-            <div className="mt-2 text-xs text-mute">Source: Central Bank of Kenya via the Frankfurter API. Indicative daily rates, not executable broker quotes.</div></div>)}
+            <div className="mt-2 text-xs text-mute">Source: Central Bank of Kenya via the Frankfurter API. Rates are derived from CBK's euro-based figures; indicative daily rates, not executable broker quotes.</div></div>)}
         <div className="card tone-brand"><div className="mb-2 font-semibold">Forecast risk by sector</div>
-          <table className="w-full text-sm"><thead><tr><th className="th">Sector</th><th className="th">Instruments</th><th className="th">Avg forecast vol</th><th className="th">Avg change</th></tr></thead>
+          <table className="w-full text-sm"><thead><tr><th className="th">Sector</th><th className="th">Stocks</th><th className="th">Avg forecast vol</th><th className="th">Avg change</th></tr></thead>
             <tbody>{[...o.sectors].sort((a, b) => b.avg_forecast_vol_ann_pct - a.avg_forecast_vol_ann_pct).map((s) => (
               <tr key={s.sector} className="border-t border-line"><td className="py-1.5 font-medium">{s.sector}</td><td>{s.stocks}</td>
                 <td>{s.avg_forecast_vol_ann_pct}%</td><td className="text-info">{pct(s.avg_change_pct)}</td></tr>))}</tbody></table>
