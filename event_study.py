@@ -68,8 +68,10 @@ rows = []
 for typ in types:
     ii = ev.loc[ev["event"] == typ, "i"].values
     for off in OFFSETS:
-        m, p = test(pooled.iloc[ii + off].values, pooled.iloc[non_event].values)
-        rows.append({"event": typ, "day": off, "n_events": len(ii),
+        jj = ii + off
+        jj = jj[(jj >= 0) & (jj < len(idx))]      # an event on the last data day has no "next day" yet
+        m, p = test(pooled.iloc[jj].values, pooled.iloc[non_event].values)
+        rows.append({"event": typ, "day": off, "n_events": len(jj),
                      "move_vs_normal_x": round(m, 2), "p_value": round(p, 4),
                      "sig": star(p)})
 pool_df = pd.DataFrame(rows)
