@@ -1,0 +1,33 @@
+date,event,category
+2017-09-04,China bans ICOs (PBoC),regulation
+2020-01-03,US strike kills Iranian general Soleimani,geopolitical
+2020-03-12,COVID market crash ("Black Thursday"),macro_shock
+2020-05-11,Bitcoin halving (3rd),supply_event
+2021-02-08,Tesla discloses $1.5B Bitcoin purchase,adoption
+2021-04-14,Coinbase direct listing,adoption
+2021-05-12,Tesla suspends Bitcoin payments,adoption
+2021-05-19,China financial institutions barred from crypto services,regulation
+2021-09-24,China declares crypto transactions illegal,regulation
+2021-10-19,First US Bitcoin futures ETF launches,adoption
+2022-02-24,Russia invades Ukraine,geopolitical
+2022-05-09,Terra/UST loses its peg,market_failure
+2022-06-13,Celsius freezes withdrawals,market_failure
+2022-09-15,Ethereum Merge,supply_event
+2022-11-08,FTX halts withdrawals,market_failure
+2023-03-10,Silicon Valley Bank collapses,macro_shock
+2023-06-05,SEC sues Binance,regulation
+2023-06-15,BlackRock files for a spot Bitcoin ETF,adoption
+2023-10-07,Hamas attack on Israel,geopolitical
+2024-01-10,SEC approves spot Bitcoin ETFs,adoption
+2024-04-13,Iran launches strike on Israel,geopolitical
+2024-04-20,Bitcoin halving (4th),supply_event
+2024-05-23,SEC approves spot Ether ETF rule filings,adoption
+2024-08-05,Yen carry-trade unwind selloff,macro_shock
+2024-11-06,US presidential election result,geopolitical
+2025-02-21,Bybit exchange hack (~$1.5B),security
+2025-03-06,US Strategic Bitcoin Reserve order,adoption
+2025-04-02,US "Liberation Day" tariff announcement,geopolitical
+2025-06-13,Israel strikes Iran,geopolitical
+2025-06-22,US strikes Iranian nuclear sites,geopolitical
+2025-07-18,GENIUS Act (stablecoins) signed,regulation
+2025-10-10,US announces new China tariffs; record liquidations,geopolitical

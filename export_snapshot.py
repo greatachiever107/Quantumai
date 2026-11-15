@@ -9,8 +9,9 @@ import shutil
 from pathlib import Path
 
 OUT = Path("snapshot")
-files = ["data/stocks.csv", "events/events.csv", "events/earnings.csv"]
-files += [str(p).replace("\\", "/") for g in ("output/processed/*.csv", "output/tracking/*.csv") for p in Path(".").glob(g)]
+files = ["data/stocks.csv", "events/events.csv", "events/earnings.csv", "events/crypto_events.csv",
+         "data/crypto.csv", "data/crypto_fng.csv"]
+files += [str(p).replace("\\", "/") for g in ("output/processed/*.csv", "output/tracking/*.csv", "output/crypto/*.csv", "output/crypto/*.json") for p in Path(".").glob(g)]
 shutil.rmtree(OUT, ignore_errors=True)
 total = 0
 for f in files:

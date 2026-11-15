@@ -1,0 +1,46 @@
+name: Daily crypto update
+
+on:
+  schedule:
+    - cron: "30 0 * * *"        # 00:30 UTC, after the daily candle closes
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: crypto-daily
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install packages
+        run: pip install -r requirements.txt
+      - name: Run the crypto pipeline
+        run: python run_crypto.py
+      - name: Publish only the crypto files into the snapshot
+        run: |
+          mkdir -p snapshot/data snapshot/output/crypto snapshot/events
+          cp data/crypto.csv snapshot/data/
+          cp -f data/crypto_fng.csv snapshot/data/ 2>/dev/null || true
+          cp events/crypto_events.csv snapshot/events/
+          cp output/crypto/* snapshot/output/crypto/
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add snapshot
+          if git diff --cached --quiet; then
+            echo "No changes to publish"
+          else
+            git commit -m "Crypto update $(date -u +%F)"
+            git push
+          fi

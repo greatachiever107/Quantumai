@@ -9,6 +9,7 @@ No authentication yet - local use only.
 """
 import json
 import os
+import html
 import re
 import secrets
 import time
@@ -597,6 +598,86 @@ def fx_kes_raw():
         return {"raw": json.dumps(frankfurter_cbk())[:4000]}
     except Exception as e:
         return {"error": str(e)[:300]}
+
+
+# ---------------------------------------------------------------- Kenya hub: headlines from public RSS feeds
+# Default feeds come from a third-party directory and are NOT verified; override with KENYA_FEEDS_JSON
+# (e.g. '[["Capital FM","https://www.capitalfm.co.ke/news/feed"]]'). We show headline + link + source only.
+_DEFAULT_FEEDS = [["Capital FM", "https://www.capitalfm.co.ke/news/feed"], ["Nation Africa", "https://nation.africa/kenya/rss.xml"],
+                  ["KBC", "https://www.kbc.co.ke/feed"], ["K24", "https://www.k24.digital/feed"]]
+try:
+    KENYA_FEEDS = json.loads(os.getenv("KENYA_FEEDS_JSON", "")) or _DEFAULT_FEEDS
+except ValueError:
+    KENYA_FEEDS = _DEFAULT_FEEDS
+BUSINESS_WORDS = ("shilling", "nse", "securities exchange", "bank", "cbk", "central bank", "inflation", "treasury", "economy",
+                  "economic", "business", "market", "shares", "share price", "stock", "profit", "dividend", "tax", "budget",
+                  "bond", "debt", "loan", "fuel", "interest rate", "imf", "world bank", "safaricom", "equity", "kcb", "eabl",
+                  "kenya power", "kra", "revenue", "investor", "invest", "trade", "export", "import", "sacco", "insurance")
+_kenya = {"at": 0.0, "items": [], "status": []}
+
+
+def kenya_fetch(url):
+    import httpx
+    r = httpx.get(url, timeout=15, follow_redirects=True, headers={"User-Agent": "QuantumAI/0.1 (private research dashboard)"})
+    r.raise_for_status()
+    return r.text[:2_000_000]
+
+
+def parse_rss(xml_text, source):
+    import xml.etree.ElementTree as ET
+    from email.utils import parsedate_to_datetime
+    out = []
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError:
+        return out
+    for it in root.iter("item"):
+        title, link = (it.findtext("title") or "").strip(), (it.findtext("link") or "").strip()
+        if not title or not link.startswith("http"):
+            continue
+        when = None
+        if it.findtext("pubDate"):
+            try:
+                when = parsedate_to_datetime(it.findtext("pubDate")).astimezone(timezone.utc).isoformat()
+            except (TypeError, ValueError):
+                pass
+        out.append({"title": html.unescape(re.sub(r"\s+", " ", title)), "url": link, "publisher": source, "published_at": when})
+    return out
+
+
+def is_business(title):
+    t = title.lower()
+    return any(w in t for w in BUSINESS_WORDS)
+
+
+@app.get("/api/v1/kenya/news")
+def kenya_news(limit: int = Query(30, ge=1, le=100), business_only: bool = True):
+    base = {"source": "Public RSS feeds of Kenyan publishers (headline + link only)",
+            "note": "Headlines link to the original publisher. Business relevance is a simple keyword filter. Feeds can be unavailable."}
+    if time.time() - _kenya["at"] > 1800:
+        items, status = [], []
+        for name, url in KENYA_FEEDS:
+            try:
+                got = parse_rss(kenya_fetch(url), name)
+                status.append({"name": name, "ok": bool(got), "count": len(got), "error": None if got else "no items found"})
+                items += got
+            except Exception as e:                                   # one broken feed must not hide the others
+                status.append({"name": name, "ok": False, "count": 0, "error": str(e)[:100]})
+        seen, uniq = set(), []
+        for i in sorted(items, key=lambda x: x["published_at"] or "", reverse=True):
+            key = re.sub(r"\W+", "", i["title"].lower())
+            if i["url"] not in seen and key not in seen:
+                seen |= {i["url"], key}
+                uniq.append(i)
+        if uniq or not _kenya["items"]:
+            _kenya.update(at=time.time(), items=uniq, status=status)
+        else:
+            _kenya["status"] = status                                # all feeds down: keep serving the last copy
+    items = [i for i in _kenya["items"] if not business_only or is_business(i["title"])][:limit]
+    if not _kenya["items"]:
+        return {**base, "data_mode": "none", "items": [], "sources": _kenya["status"],
+                "note": "No Kenyan feeds could be read right now. Check KENYA_FEEDS_JSON or try later."}
+    return {**base, "data_mode": "live-data", "items": items, "sources": _kenya["status"]}
 
 
 class Watchlist(BaseModel):

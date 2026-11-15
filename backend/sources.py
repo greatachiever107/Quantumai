@@ -53,7 +53,7 @@ SOURCES = [
   "freshness": "Daily CBK indicative rates",
   "terms": "Source is the Central Bank of Kenya; attribute CBK and Frankfurter",
   "redistribution": "Unverified",
-  "status": "Used for the Kenya shilling card (cross-rates computed from the EUR-based feed)"
+  "status": "Used for the Kenya shilling card (parser not yet verified live)"
  },
  {
   "id": "cbk",
@@ -119,7 +119,7 @@ SOURCES = [
   "freshness": "Near real-time",
   "terms": "Each publisher sets its own terms; use headline + link only",
   "redistribution": "Headline + link",
-  "status": "Planned (not built yet)"
+  "status": "Used on the Kenya page (feed URLs from a third-party list, unverified; headline + link only)"
  },
  {
   "id": "local",

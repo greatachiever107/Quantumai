@@ -247,3 +247,48 @@ def test_kes_derived_from_euro_based_cbk_feed():
     assert got["UGX"]["unit"] == 1000 and got["GBP"]["unit"] == 1
     assert got["USD"]["date"] == "2026-11-13"
     assert parse_kes([{"base": "EUR", "quote": "USD", "rate": 1.1}]) == []     # no KES row -> cannot derive, never guesses
+
+
+RSS_OK = """<?xml version="1.0"?><rss version="2.0"><channel>
+<item><title>NSE shares rally as   Safaricom gains</title><link>https://a.test/1</link><pubDate>Fri, 13 Nov 2026 10:00:00 +0300</pubDate></item>
+<item><title>Rain expected in Nairobi</title><link>https://a.test/2</link><pubDate>Fri, 13 Nov 2026 09:00:00 +0300</pubDate></item>
+<item><title>CBK holds interest rate</title><link>https://a.test/3</link><pubDate>Fri, 13 Nov 2026 11:00:00 +0300</pubDate></item>
+<item><title>No link item</title><link></link></item></channel></rss>"""
+
+
+def test_parse_rss_and_business_filter():
+    from backend.main import parse_rss, is_business
+    items = parse_rss(RSS_OK, "Test")
+    assert [i["url"] for i in items] == ["https://a.test/1", "https://a.test/2", "https://a.test/3"]
+    assert items[0]["title"] == "NSE shares rally as Safaricom gains"        # whitespace tidied
+    assert items[0]["published_at"].startswith("2026-11-13T07:00")           # +03:00 converted to UTC
+    assert parse_rss("not xml", "Test") == []
+    assert is_business("CBK holds interest rate") and not is_business("Rain expected in Nairobi")
+
+
+def test_kenya_news_survives_a_broken_feed(tmp_path, monkeypatch):
+    c, m = client(tmp_path)
+    monkeypatch.setattr(m, "KENYA_FEEDS", [["Good", "https://good.test/rss"], ["Bad", "https://bad.test/rss"], ["Dup", "https://dup.test/rss"]])
+
+    def fake(url):
+        if "bad" in url:
+            raise RuntimeError("timeout")
+        return RSS_OK
+    monkeypatch.setattr(m, "kenya_fetch", fake)
+    j = c.get("/api/v1/kenya/news").json()
+    assert j["data_mode"] == "live-data" and [i["url"] for i in j["items"]] == ["https://a.test/3", "https://a.test/1"]   # business only, newest first, de-duplicated
+    st = {s["name"]: s for s in j["sources"]}
+    assert st["Good"]["ok"] and not st["Bad"]["ok"] and "timeout" in st["Bad"]["error"]
+    assert len(c.get("/api/v1/kenya/news?business_only=false").json()["items"]) == 3
+    m._kenya.update(at=0)
+    monkeypatch.setattr(m, "kenya_fetch", lambda url: (_ for _ in ()).throw(RuntimeError("all down")))
+    j = c.get("/api/v1/kenya/news").json()
+    assert j["data_mode"] == "live-data" and len(j["items"]) == 2             # all feeds down: last copy still served
+
+
+def test_kenya_news_none_when_nothing_ever_loaded(tmp_path, monkeypatch):
+    c, m = client(tmp_path)
+    monkeypatch.setattr(m, "KENYA_FEEDS", [["Bad", "https://bad.test/rss"]])
+    monkeypatch.setattr(m, "kenya_fetch", lambda url: (_ for _ in ()).throw(RuntimeError("down")))
+    j = c.get("/api/v1/kenya/news").json()
+    assert j["data_mode"] == "none" and j["items"] == []                       # never invents headlines

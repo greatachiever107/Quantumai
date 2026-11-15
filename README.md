@@ -31,6 +31,12 @@ It clears the download caches (they never expire on their own), then runs the
 steps below in order and stops at the first failure. If Yahoo blocks a download
 ("possibly delisted" is usually a temporary block), wait a few minutes and rerun.
 
+## Crypto tab
+
+`python run_crypto.py` downloads daily crypto prices, studies how BTC/ETH reacted to past events, and forecasts the size of
+daily/weekly/monthly moves. Up/down probabilities appear only for horizons that pass an out-of-sample test; yearly direction is never predicted.
+See `docs/CRYPTO.md`. The page is `/crypto` in the frontend.
+
 ## What each script does
 
 | Script | Purpose |
