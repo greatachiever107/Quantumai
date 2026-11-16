@@ -1,0 +1,19 @@
+{
+ "generated_at": "2026-11-16T07:10:57.619569+00:00",
+ "as_of": "2026-11-15",
+ "coins": [
+  "ADA",
+  "BNB",
+  "BTC",
+  "DOGE",
+  "ETH",
+  "LINK",
+  "LTC",
+  "SOL",
+  "TRX",
+  "XRP"
+ ],
+ "fear_greed": true,
+ "folds": 5,
+ "validated_horizons": []
+}
