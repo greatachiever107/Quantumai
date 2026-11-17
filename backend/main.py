@@ -609,10 +609,16 @@ try:
     KENYA_FEEDS = json.loads(os.getenv("KENYA_FEEDS_JSON", "")) or _DEFAULT_FEEDS
 except ValueError:
     KENYA_FEEDS = _DEFAULT_FEEDS
-BUSINESS_WORDS = ("shilling", "nse", "securities exchange", "bank", "cbk", "central bank", "inflation", "treasury", "economy",
-                  "economic", "business", "market", "shares", "share price", "stock", "profit", "dividend", "tax", "budget",
-                  "bond", "debt", "loan", "fuel", "interest rate", "imf", "world bank", "safaricom", "equity", "kcb", "eabl",
-                  "kenya power", "kra", "revenue", "investor", "invest", "trade", "export", "import", "sacco", "insurance")
+# Relevance filter: whole words only (so "response" never matches "nse"). A headline passes with one STRONG
+# term or two WEAK ones.
+STRONG_TERMS = ["nse", "nairobi securities exchange", "shilling", "cbk", "central bank", "inflation", "interest rate", "share price",
+                "stock market", "dividend", "profit", "earnings", "treasury", "imf", "world bank", "economy", "economic", "gdp",
+                "kra", "tax", "taxation", "revenue", "bond", "ipo", "bank", "banking", "loan", "forex", "exchange rate",
+                "safaricom", "equity bank", "kcb", "eabl", "stanbic", "co-operative bank", "sacco", "shares"]
+WEAK_TERMS = ["business", "market", "price", "fuel", "budget", "invest", "investment", "investor", "trade", "export", "import",
+              "kenya power", "insurance", "debt", "growth", "company", "firm", "cost", "salary", "jobs"]
+_STRONG_RE = re.compile(r"\b(?:%s)(?:s|es)?\b" % "|".join(re.escape(t) for t in STRONG_TERMS), re.I)
+_WEAK_RE = re.compile(r"\b(?:%s)(?:s|es)?\b" % "|".join(re.escape(t) for t in WEAK_TERMS), re.I)
 _kenya = {"at": 0.0, "items": [], "status": []}
 
 
@@ -646,8 +652,7 @@ def parse_rss(xml_text, source):
 
 
 def is_business(title):
-    t = title.lower()
-    return any(w in t for w in BUSINESS_WORDS)
+    return bool(_STRONG_RE.search(title)) or len({m.group(0).lower() for m in _WEAK_RE.finditer(title)}) >= 2
 
 
 @app.get("/api/v1/kenya/news")

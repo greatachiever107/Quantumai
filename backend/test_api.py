@@ -292,3 +292,16 @@ def test_kenya_news_none_when_nothing_ever_loaded(tmp_path, monkeypatch):
     monkeypatch.setattr(m, "kenya_fetch", lambda url: (_ for _ in ()).throw(RuntimeError("down")))
     j = c.get("/api/v1/kenya/news").json()
     assert j["data_mode"] == "none" and j["items"] == []                       # never invents headlines
+
+
+def test_business_filter_rejects_the_false_positives_seen_live():
+    from backend.main import is_business
+    for bad in ["Inside China's E-plane that can fly with or without a pilot or fuel",
+                "Kenya to push for infrastructure, AI investments after ITU re-election",
+                "Ruto urges parliaments to strengthen legislation, budget for food security",
+                "Residents appeal to Kenya Power to rescue cat stranded on electric pole for 3 days in Kahawa West",
+                "Teachers respond to license row"]:                                   # 'response'/'license' must not match 'nse'
+        assert not is_business(bad), bad
+    for good in ["NSE shares rally as Safaricom gains", "Equity Bank profit rises 12 per cent", "Shilling steady against the dollar",
+                 "Fuel prices rise as EPRA announces new pump rates", "CBK holds interest rate at 9 per cent"]:
+        assert is_business(good), good
