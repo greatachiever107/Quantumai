@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ReactNode, useState } from "react";
-import { Activity, BarChart3, Cpu, Landmark, FlaskConical, LayoutDashboard, Menu, Moon, Newspaper, Search, Settings, Star, Sun, TrendingUp, Wallet, X } from "lucide-react";
+import { Activity, BarChart3, Coins, Cpu, Landmark, FlaskConical, LayoutDashboard, Menu, Moon, Newspaper, Search, Settings, Star, Sun, TrendingUp, Wallet, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useTheme } from "@/lib/theme";
 
@@ -11,6 +11,7 @@ const NAV: [string, string, LucideIcon, string][] = [
   ["Market Overview", "/market-overview", BarChart3, "Market stress and forecast risk across sectors"],
   ["Kenya", "/kenya", Landmark, "Kenyan markets hub: shilling rates, headlines and official sources"],
   ["Forecasts", "/forecasts", TrendingUp, "Next-5-day volatility forecast for every tracked stock"],
+  ["Crypto", "/crypto", Coins, "Crypto volatility forecasts, tested direction models and news-event impact"],
   ["Watchlist", "/#watchlist", Star, "Your tracked stocks"],
   ["Portfolio", "/portfolio", Wallet, "A simulated portfolio sized by forecast risk"],
   ["Backtesting", "/backtesting", FlaskConical, "How risk-based position sizing performed historically"],

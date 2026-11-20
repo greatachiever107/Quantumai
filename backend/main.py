@@ -24,6 +24,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from backend import indicators as ind
+from backend.crypto_api import make_router
 from backend.sources import SOURCES
 
 ROOT = Path(os.getenv("PROJECT_DIR", Path(__file__).resolve().parent.parent))
@@ -128,7 +129,8 @@ def health():
              "tracking": (T / "tracking_summary.csv").exists(),
              "model_summary": (P / "model_volatility_v3_summary.csv").exists()}
     return {"status": "ok", "project_dir": str(ROOT), "files_found": files,
-            "mode": "live-data" if files["forecast"] else "demo", "news_configured": bool(NEWS_KEY or FINNHUB_KEY)}
+            "mode": "live-data" if files["forecast"] else "demo", "news_configured": bool(NEWS_KEY or FINNHUB_KEY),
+            "crypto_data": (ROOT / "output/crypto/crypto_forecast.csv").exists()}
 
 
 @app.get("/api/v1/forecasts", response_model=ForecastsResponse)
@@ -710,3 +712,7 @@ def put_watchlist(w: Watchlist):
     WL_FILE.parent.mkdir(parents=True, exist_ok=True)
     WL_FILE.write_text(json.dumps(clean))
     return Watchlist(tickers=clean)
+
+
+# ---------------------------------------------------------------- crypto tab (see crypto_lab/ and docs/CRYPTO.md)
+app.include_router(make_router(ROOT, FINNHUB_KEY))

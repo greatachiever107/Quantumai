@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: crypto-daily
+  group: publish-snapshot
   cancel-in-progress: false
 
 jobs:
@@ -42,5 +42,6 @@ jobs:
             echo "No changes to publish"
           else
             git commit -m "Crypto update $(date -u +%F)"
+            git pull --rebase
             git push
           fi

@@ -31,12 +31,6 @@ It clears the download caches (they never expire on their own), then runs the
 steps below in order and stops at the first failure. If Yahoo blocks a download
 ("possibly delisted" is usually a temporary block), wait a few minutes and rerun.
 
-## Crypto tab
-
-`python run_crypto.py` downloads daily crypto prices, studies how BTC/ETH reacted to past events, and forecasts the size of
-daily/weekly/monthly moves. Up/down probabilities appear only for horizons that pass an out-of-sample test; yearly direction is never predicted.
-See `docs/CRYPTO.md`. The page is `/crypto` in the frontend.
-
 ## What each script does
 
 | Script | Purpose |
@@ -103,3 +97,6 @@ the test period.
   (successful tickers are cached in `cache_prices/`).
 - *"Forecast file is older than the price data":* run `volatility_chart.py`
   before `track_forecasts.py` (`run_weekly.py` already does).
+
+## Crypto tab
+A separate crypto analysis layer (volatility forecasts, tested direction models, news-event impact) lives in `crypto_lab/` and is described in `docs/CRYPTO.md`. It runs daily via `.github/workflows/crypto_daily.yml` and also as an optional step of `run_weekly.py`.

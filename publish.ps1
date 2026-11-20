@@ -11,13 +11,13 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
-$zip = Join-Path $HOME "Downloads\frontend.zip"
-if (Test-Path $zip) {
-    Write-Host "2/3 Unpacking frontend.zip over the frontend folder..."
-    tar -xf $zip -C $PSScriptRoot
-    Remove-Item $zip
-} else {
-    Write-Host "2/3 No frontend.zip in Downloads - skipping that step."
+foreach ($name in @("frontend.zip", "update.zip")) {
+    $zip = Join-Path $HOME "Downloads\$name"
+    if (Test-Path $zip) {
+        Write-Host "2/3 Unpacking $name into the project..."
+        tar -xf $zip -C $PSScriptRoot
+        Remove-Item $zip
+    }
 }
 
 Write-Host "3/3 Publishing..."

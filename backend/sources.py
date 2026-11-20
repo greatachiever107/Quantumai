@@ -131,5 +131,38 @@ SOURCES = [
   "terms": "Open-source licences",
   "redistribution": "Yes (our own calculations)",
   "status": "Used"
+ },
+ {
+  "id": "alternative_fng",
+  "name": "Crypto Fear & Greed Index (alternative.me)",
+  "assets": "Daily crypto sentiment index, 0-100",
+  "key": "None",
+  "limits": "Free public API; history from Feb 2018; fetched once per refresh",
+  "freshness": "Daily",
+  "terms": "Free for non-commercial use with attribution (check alternative.me terms before going public)",
+  "redistribution": "Unverified",
+  "status": "Used as a model feature and tested for usefulness (crypto tab)"
+ },
+ {
+  "id": "cryptocompare_news",
+  "name": "CryptoCompare news feed",
+  "assets": "Crypto headlines + links",
+  "key": "None for the basic feed (a free key raises limits)",
+  "limits": "Rate limited; check current plan page",
+  "freshness": "Near real-time",
+  "terms": "Headline + link only; check terms before public display",
+  "redistribution": "Headline + link",
+  "status": "Fallback crypto news when no Finnhub key is set"
+ },
+ {
+  "id": "finnhub_crypto",
+  "name": "Finnhub market news (crypto category)",
+  "assets": "Crypto headlines + links",
+  "key": "Free key (FINNHUB_API_KEY)",
+  "limits": "Same free-plan limits as company news",
+  "freshness": "Near real-time",
+  "terms": "Free plan is for personal use; commercial display needs checking",
+  "redistribution": "Unverified",
+  "status": "Preferred crypto news source when a key is configured"
  }
 ]
