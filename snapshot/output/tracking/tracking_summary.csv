@@ -1,4 +1,4 @@
 source,forecasts,weeks,ens_mae,naive_mae,closer_than_naive_pct,direction_hit_pct,big_calls,big_call_hit_pct
-live,41,4,0.759,0.814,51.2,65.9,23,73.9
+live,63,6,0.719,0.792,54.0,69.8,42,73.8
 backfill,260,26,0.609,0.756,60.4,65.4,141,76.6
-all,301,30,0.63,0.764,59.1,65.4,164,76.2
+all,323,32,0.631,0.763,59.1,66.3,183,76.0
