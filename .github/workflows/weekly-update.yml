@@ -49,6 +49,7 @@ jobs:
             echo "No changes to publish"
           else
             git commit -m "Weekly update $(date -u +%F)"
+            git stash push --include-untracked --quiet || true   # set aside side-effect files the pipeline touched
             git pull --rebase
             git push
           fi
