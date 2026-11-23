@@ -33,6 +33,11 @@ jobs:
           cp -f data/crypto_fng.csv snapshot/data/ 2>/dev/null || true
           cp events/crypto_events.csv snapshot/events/
           cp output/crypto/* snapshot/output/crypto/
+      - name: Verify the crypto numbers independently (blocks publishing if anything fails)
+        run: |
+          cd snapshot
+          python ../verify_crypto.py
+
       - name: Commit and push
         run: |
           git config user.name "github-actions[bot]"

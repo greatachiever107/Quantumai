@@ -40,6 +40,12 @@ jobs:
       - name: Check the new snapshot is complete and fresh
         run: python check_snapshot.py
 
+      - name: Verify the numbers independently (blocks publishing if anything fails)
+        run: |
+          cd snapshot
+          python ../verify_data.py
+          if [ -f data/crypto.csv ]; then python ../verify_crypto.py; fi
+
       - name: Commit and push
         run: |
           git config user.name "github-actions[bot]"
