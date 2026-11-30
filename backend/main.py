@@ -687,6 +687,34 @@ def kenya_news(limit: int = Query(30, ge=1, le=100), business_only: bool = True)
     return {**base, "data_mode": "live-data", "items": items, "sources": _kenya["status"]}
 
 
+# ---------------------------------------------------------------- Kenya key rates (hand-maintained reference file)
+KENYA_IND_FILE = Path(__file__).resolve().parent / "kenya_indicators.json"
+
+
+def _age_days(iso):
+    return (datetime.now(timezone.utc).date() - datetime.strptime(iso, "%Y-%m-%d").date()).days
+
+
+@app.get("/api/v1/kenya/indicators")
+def kenya_indicators():
+    """Latest Central Bank Rate and inflation, entered by hand from official releases (no feed exists).
+    Flags itself as possibly outdated when a newer MPC decision / CPI release is due."""
+    try:
+        d = json.loads(KENYA_IND_FILE.read_text(encoding="utf-8"))
+        cbr, inf = d["cbr"], d["inflation"]
+        cbr_age, inf_age = _age_days(cbr["decided_on"]), _age_days(inf["released_on"])
+    except Exception as e:
+        return {"data_mode": "none", "note": f"Kenya reference figures unavailable ({str(e)[:80]})."}
+    lo, hi = inf["target_band_pct"]
+    x = inf["overall_pct"]
+    position = ("above the band" if x > hi else "within 0.5 points of the top of the band" if x >= hi - 0.5
+                else "below the band" if x < lo else "inside the band")
+    return {"data_mode": "manual-reference", "updated": d["updated"], "entered_by": d["entered_by"],
+            "cbr": {**cbr, "age_days": cbr_age, "maybe_outdated": cbr_age > 55},           # MPC meets about every 2 months
+            "inflation": {**inf, "age_days": inf_age, "maybe_outdated": inf_age > 33},      # KNBS publishes monthly
+            "derived": {"cbr_minus_inflation_pts": round(cbr["value_pct"] - x, 2), "inflation_vs_target_band": position}}
+
+
 class Watchlist(BaseModel):
     tickers: list[str]
 

@@ -1,0 +1,34 @@
+{
+  "updated": "2026-11-25",
+  "entered_by": "Entered by hand from the official releases linked below. Check the sources for newer figures.",
+  "cbr": {
+    "value_pct": 8.75,
+    "decision": "Held",
+    "decided_on": "2026-10-07",
+    "last_change": {"direction": "cut", "from_pct": 9.0, "to_pct": 8.75, "on": "2026-02-10"},
+    "source_name": "CBK Monetary Policy Committee press release, 7 October 2026",
+    "source_url": "https://www.centralbank.go.ke/uploads/mpc_press_release/224745454_MPC%20Press%20Release%20-%20Meeting%20of%20October%207%202026.pdf",
+    "change_source_name": "CBK MPC press release, 10 February 2026",
+    "change_source_url": "https://www.centralbank.go.ke/uploads/mpc_press_release/2101347475_MPC%20Press%20Release%20-%20Meeting%20of%20February%2010%202026.pdf",
+    "note": "The MPC reviews the Central Bank Rate at least every two months."
+  },
+  "inflation": {
+    "month": "2026-10",
+    "overall_pct": 7.3,
+    "previous_pct": 6.8,
+    "core_pct": 4.3,
+    "previous_core_pct": 4.0,
+    "non_core_pct": 15.1,
+    "previous_non_core_pct": 14.0,
+    "cpi_index": 157.6,
+    "previous_cpi_index": 156.47,
+    "monthly_pct": 0.7,
+    "released_on": "2026-10-30",
+    "target_band_pct": [2.5, 7.5],
+    "target_note": "CBK's inflation target is 5% with a margin of 2.5 percentage points either side.",
+    "source_name": "Kenya National Bureau of Statistics, Consumer Price Indices and Inflation Rates, October 2026",
+    "source_url": "https://www.centralbank.go.ke/inflation-rates/",
+    "knbs_url": "https://www.knbs.or.ke/",
+    "note": "KNBS publishes the CPI around the end of each month."
+  }
+}

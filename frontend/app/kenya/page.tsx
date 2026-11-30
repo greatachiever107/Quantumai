@@ -1,12 +1,21 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Landmark, Newspaper, Link2 } from "lucide-react";
+import { Landmark, Link2, Newspaper, Percent } from "lucide-react";
 import Shell from "@/components/Shell";
 import Title from "@/components/Title";
 import { get } from "@/lib/api";
 import { timeAgo } from "@/lib/ui";
 
 type Kes = { data_mode: string; note: string; items: { currency: string; kes_per_unit: number; unit?: number; kes_for_unit?: number; date: string | null }[] };
+type Ind = { data_mode: string; note?: string; updated: string; entered_by: string;
+  cbr: { value_pct: number; decision: string; decided_on: string; last_change: { direction: string; from_pct: number; to_pct: number; on: string };
+    source_name: string; source_url: string; change_source_url: string; note: string; age_days: number; maybe_outdated: boolean };
+  inflation: { month: string; overall_pct: number; previous_pct: number; core_pct: number; previous_core_pct: number; non_core_pct: number;
+    previous_non_core_pct: number; released_on: string; target_band_pct: [number, number]; target_note: string; source_name: string;
+    source_url: string; knbs_url: string; note: string; age_days: number; maybe_outdated: boolean };
+  derived: { cbr_minus_inflation_pts: number; inflation_vs_target_band: string } };
+const fmt = (iso: string) => new Date(iso + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+const mon = (ym: string) => new Date(ym + "-01T00:00:00").toLocaleDateString(undefined, { month: "long", year: "numeric" });
 type KNews = { data_mode: string; note: string; items: { title: string; url: string; publisher: string; published_at: string | null }[];
   sources: { name: string; ok: boolean; count: number; error: string | null }[] };
 
@@ -20,13 +29,43 @@ const LINKS = [
 
 export default function Kenya() {
   const [kes, setKes] = useState<Kes | null>(null);
+  const [ind, setInd] = useState<Ind | null>(null);
   const [news, setNews] = useState<KNews | null>(null);
   const [all, setAll] = useState(false);
-  useEffect(() => { get<Kes>("/fx/kes").then(setKes).catch(() => {}); }, []);
+  useEffect(() => {
+    get<Kes>("/fx/kes").then(setKes).catch(() => {});
+    get<Ind>("/kenya/indicators").then(setInd).catch(() => {});
+  }, []);
   useEffect(() => { setNews(null); get<KNews>(`/kenya/news?limit=30&business_only=${!all}`).then(setNews).catch(() => {}); }, [all]);
   const pref = ["USD", "EUR", "GBP", "JPY", "UGX", "TZS", "RWF", "ZAR"].map((c) => kes?.items.find((i) => i.currency === c)).filter((x): x is NonNullable<typeof x> => Boolean(x));
   return (
     <Shell mode="live" asOf={null}>
+      {ind && ind.data_mode !== "none" && (
+        <div className="card tone-up">
+          <Title icon={Percent} tone="up">Key Kenyan rates</Title>
+          <div className="grid gap-6 md:grid-cols-2">
+            <div>
+              <div className="text-xs text-mute">Central Bank Rate (CBR)</div>
+              <div className="text-3xl font-bold tracking-tight">{ind.cbr.value_pct.toFixed(2)}%</div>
+              <div className="text-sm text-fg2">{ind.cbr.decision} on {fmt(ind.cbr.decided_on)}</div>
+              <div className="mt-1 text-xs text-mute">Last change: {ind.cbr.last_change.direction} from {ind.cbr.last_change.from_pct.toFixed(2)}% to {ind.cbr.last_change.to_pct.toFixed(2)}% on {fmt(ind.cbr.last_change.on)}.</div>
+              <div className="mt-1 text-xs"><a className="text-brand hover:underline" href={ind.cbr.source_url} target="_blank" rel="noopener noreferrer">Source: {ind.cbr.source_name} &rarr;</a></div>
+              {ind.cbr.maybe_outdated && <div className="mt-2 rounded-lg bg-warn/15 px-2 py-1 text-xs text-warn">A newer MPC decision may have been announced. Check the Central Bank of Kenya.</div>}
+            </div>
+            <div>
+              <div className="text-xs text-mute">Inflation, {mon(ind.inflation.month)} (year on year)</div>
+              <div className="text-3xl font-bold tracking-tight">{ind.inflation.overall_pct.toFixed(1)}%</div>
+              <div className="text-sm text-fg2">Previous month {ind.inflation.previous_pct.toFixed(1)}% &middot; published {fmt(ind.inflation.released_on)}</div>
+              <div className="mt-1 text-xs text-mute">Core {ind.inflation.core_pct.toFixed(1)}% (was {ind.inflation.previous_core_pct.toFixed(1)}%) &middot; non-core {ind.inflation.non_core_pct.toFixed(1)}% (was {ind.inflation.previous_non_core_pct.toFixed(1)}%).</div>
+              <div className="mt-1 text-xs text-mute">{ind.inflation.target_note} At {ind.inflation.overall_pct.toFixed(1)}%, inflation is {ind.derived.inflation_vs_target_band}.</div>
+              <div className="mt-1 text-xs"><a className="text-brand hover:underline" href={ind.inflation.source_url} target="_blank" rel="noopener noreferrer">Source: KNBS inflation figures, as listed by CBK &rarr;</a></div>
+              {ind.inflation.maybe_outdated && <div className="mt-2 rounded-lg bg-warn/15 px-2 py-1 text-xs text-warn">A newer inflation release is likely out. Check KNBS.</div>}
+            </div>
+          </div>
+          <div className="mt-3 border-t border-line pt-2 text-xs text-mute">
+            CBR minus inflation: {ind.derived.cbr_minus_inflation_pts > 0 ? "+" : ""}{ind.derived.cbr_minus_inflation_pts.toFixed(2)} points (a simple difference). {ind.entered_by} Last updated {fmt(ind.updated)}.
+          </div>
+        </div>)}
       <div className="card tone-warn">
         <Title icon={Landmark} tone="warn">Kenya shilling (KES) &mdash; CBK indicative rates</Title>
         {!kes ? <div className="text-sm text-mute">Loading rates...</div> : kes.data_mode === "none" ? <div className="text-sm text-mute">{kes.note}</div> : (

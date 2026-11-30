@@ -305,3 +305,41 @@ def test_business_filter_rejects_the_false_positives_seen_live():
     for good in ["NSE shares rally as Safaricom gains", "Equity Bank profit rises 12 per cent", "Shilling steady against the dollar",
                  "Fuel prices rise as EPRA announces new pump rates", "CBK holds interest rate at 9 per cent"]:
         assert is_business(good), good
+
+
+def test_kenya_indicators_file_is_valid_and_flags_staleness(tmp_path, monkeypatch):
+    import json as _json
+    from datetime import date, timedelta
+    from pathlib import Path as _P
+    real = _json.loads((_P(__file__).parent / "kenya_indicators.json").read_text(encoding="utf-8"))
+    c0, m0 = client(tmp_path)
+    for k in ("value_pct", "decided_on", "source_url"): assert k in real["cbr"]
+    for k in ("overall_pct", "released_on", "target_band_pct", "source_url"): assert k in real["inflation"]
+    assert real["inflation"]["target_band_pct"][0] < real["inflation"]["target_band_pct"][1]
+    for u in (real["cbr"]["source_url"], real["cbr"]["change_source_url"]):
+        assert u.startswith("https://www.centralbank.go.ke/")                 # official sources only
+    assert real["inflation"]["source_url"].startswith(("https://www.centralbank.go.ke/", "https://www.knbs.or.ke/"))
+    assert 0 < real["cbr"]["value_pct"] < 50 and -5 < real["inflation"]["overall_pct"] < 100
+    date.fromisoformat(real["cbr"]["decided_on"]); date.fromisoformat(real["inflation"]["released_on"])
+    j = c0.get("/api/v1/kenya/indicators").json()
+    assert j["data_mode"] == "manual-reference" and "by hand" in j["entered_by"]
+    assert j["derived"]["cbr_minus_inflation_pts"] == round(real["cbr"]["value_pct"] - real["inflation"]["overall_pct"], 2)
+    # staleness: point the endpoint at a copy with old dates -> must warn
+    old = _json.loads(_json.dumps(real)); old["cbr"]["decided_on"] = str(date.today() - timedelta(days=80))
+    old["inflation"]["released_on"] = str(date.today() - timedelta(days=40))
+    f = tmp_path / "old.json"; f.write_text(_json.dumps(old), encoding="utf-8")
+    monkeypatch.setattr(m0, "KENYA_IND_FILE", f)
+    j = c0.get("/api/v1/kenya/indicators").json()
+    assert j["cbr"]["maybe_outdated"] and j["inflation"]["maybe_outdated"]
+    fresh = _json.loads(_json.dumps(real)); fresh["cbr"]["decided_on"] = str(date.today()); fresh["inflation"]["released_on"] = str(date.today())
+    f.write_text(_json.dumps(fresh), encoding="utf-8")
+    j = c0.get("/api/v1/kenya/indicators").json()
+    assert not j["cbr"]["maybe_outdated"] and not j["inflation"]["maybe_outdated"]
+    f.write_text("not json", encoding="utf-8")
+    assert c0.get("/api/v1/kenya/indicators").json()["data_mode"] == "none"    # broken file -> honest empty state
+
+
+def test_inflation_band_wording():
+    import json as _json
+    from backend import main as m
+    assert m.kenya_indicators()["derived"]["inflation_vs_target_band"] in {"above the band", "within 0.5 points of the top of the band", "inside the band", "below the band"}

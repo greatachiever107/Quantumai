@@ -64,7 +64,7 @@ SOURCES = [
   "freshness": "Daily/weekly/monthly",
   "terms": "Official; link out and attribute unless permission is obtained",
   "redistribution": "Link-out only",
-  "status": "Link-out recommended"
+  "status": "Used: latest Central Bank Rate entered by hand from CBK MPC press releases, with the source link (backend/kenya_indicators.json)"
  },
  {
   "id": "knbs",
@@ -75,7 +75,7 @@ SOURCES = [
   "freshness": "Monthly/quarterly",
   "terms": "Check KNBS data-use terms before reusing",
   "redistribution": "Unverified",
-  "status": "Link-out recommended"
+  "status": "Used: latest inflation figures entered by hand from KNBS releases, with the source link (backend/kenya_indicators.json)"
  },
  {
   "id": "nse",
