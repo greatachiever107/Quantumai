@@ -7,7 +7,7 @@ date,Ticker,timing,eps_surprise_pct,reported
 2002-07-16,JNJ,BMO,2.56,True
 2002-07-17,JPM,BMO,-11.28,True
 2002-07-18,MSFT,AMC,,True
-2002-07-23,AMZN,AMC,23.3,True
+2002-07-23,AMZN,AMC,82.27,False
 2002-08-01,XOM,BMO,-12.36,True
 2002-08-13,WMT,BMO,2.34,True
 2002-08-15,NVDA,AMC,-7.6,False
@@ -924,7 +924,7 @@ date,Ticker,timing,eps_surprise_pct,reported
 2026-10-29,AMZN,AMC,-3.47,True
 2026-10-30,XOM,BMO,4.91,True
 2026-11-02,AAPL,AMC,5.8,True
-2026-11-17,NVDA,AMC,8.36,True
+2026-11-17,NVDA,AMC,8.27,True
 2026-11-19,WMT,BMO,2.16,True
 2027-01-14,JPM,BMO,,False
 2027-01-26,JNJ,BMO,,False
