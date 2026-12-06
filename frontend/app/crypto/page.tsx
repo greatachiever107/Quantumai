@@ -162,7 +162,7 @@ export default function CryptoPage() {
         <div className="card tone-brand">
           <div className="mb-3 flex flex-wrap items-center gap-3"><Title icon={Coins} tone="brand" mb="">{sym} price</Title>
             <div className="ml-auto flex gap-1">{RANGES.map((r) => (
-              <button key={r} onClick={() => setRange(r)} className={`rounded-lg px-2.5 py-1 text-xs font-medium ${r === range ? "bg-brand text-white" : "border border-line text-fg2 hover:bg-fg/5"}`}>{r}</button>))}</div></div>
+              <button key={r} onClick={() => setRange(r)} className={`rounded-lg px-2.5 py-1 text-xs font-medium ${r === range ? "bg-brand text-onbrand" : "border border-line text-fg2 hover:bg-fg/5"}`}>{r}</button>))}</div></div>
           <div className="h-72">{candles && candles.candles.length > 0 ? <Chart candles={candles.candles} sma20 sma50 /> : <div className="text-sm text-mute">{candles ? "No price data." : "Loading..."}</div>}</div>
           <div className="mt-2 text-xs text-mute">Daily UTC candles, {candles?.source ?? ""}. Blue = 20-day average, amber = 50-day average.</div>
         </div>

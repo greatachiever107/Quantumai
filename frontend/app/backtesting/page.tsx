@@ -5,7 +5,7 @@ import Shell from "@/components/Shell";
 import { Row, get } from "@/lib/api";
 
 type Resp = { data_mode: string; note?: string; results: Row[]; equity: Record<string, { time: string; value: number }[]> };
-const COLORS: Record<string, string> = { equal_weight: "#94a3b8", inv_vol_naive: "#f59e0b", inv_vol_forecast: "#2563eb" };
+const COLORS: Record<string, string> = { equal_weight: "#8A9A94", inv_vol_naive: "#C08A2B", inv_vol_forecast: "#2F8F73" };
 const LABEL: Record<string, string> = { equal_weight: "Equal weight", inv_vol_naive: "Sized by recent vol", inv_vol_forecast: "Sized by forecast vol" };
 
 export default function Backtesting() {
@@ -13,7 +13,7 @@ export default function Backtesting() {
   const [err, setErr] = useState("");
   useEffect(() => { get<Resp>("/backtest/sizing").then(setD).catch((e) => setErr(e.message)); }, []);
   const series: Series[] = useMemo(() => Object.entries(d?.equity ?? {}).map(([k, v]) =>
-    ({ name: LABEL[k] ?? k, color: COLORS[k] ?? "#fff", data: v })), [d]);
+    ({ name: LABEL[k] ?? k, color: COLORS[k] ?? "#8A9A94", data: v })), [d]);
   const cols: [string, string][] = [["cagr_pct", "CAGR %"], ["volatility_pct", "Volatility %"], ["sharpe", "Sharpe"],
     ["max_drawdown_pct", "Max drawdown %"], ["worst_day_pct", "Worst day %"], ["avg_annual_turnover", "Turnover/yr"], ["growth_of_1", "Growth of $1"]];
   return (

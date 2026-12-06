@@ -17,4 +17,6 @@ export function useTheme(): Theme {
 }
 
 export const chartColors = (t: Theme) =>
-  t === "dark" ? { text: "#94a3b8", grid: "#1f2a44" } : { text: "#64748b", grid: "#e2e8f0" };
+  t === "dark"
+    ? { text: "#92A69E", grid: "#1F3A34", up: "#70CD98", down: "#EC7668", sma20: "#80C4D6", sma50: "#E8BA60" }
+    : { text: "#5C6C66", grid: "#E0D9CA", up: "#1C7850", down: "#AC3630", sma20: "#1F687C", sma50: "#966010" };

@@ -17,7 +17,7 @@ const pct = (n: number) => `${n >= 0 ? "\u25B2" : "\u25BC"} ${Math.abs(n)}%`;
 const Badge = ({ r }: { r: string | null }) =>
   r ? <span className={`rounded px-2 py-0.5 text-xs ${REGIME[r] ?? ""}`}>{r}</span> : <span className="text-mute">-</span>;
 
-const TONE: Record<string, string> = { brand: "bg-brand/15 text-blue-600 dark:text-blue-400", info: "bg-info/15 text-info", warn: "bg-warn/15 text-warn", ai: "bg-ai/15 text-ai" };
+const TONE: Record<string, string> = { brand: "bg-brand/10 text-brand", info: "bg-info/15 text-info", warn: "bg-warn/15 text-warn", ai: "bg-ai/15 text-ai" };
 function StatCard({ icon: Icon, tone, label, value, sub, subClass = "text-mute" }: {
   icon: LucideIcon; tone: string; label: string; value: string; sub: string; subClass?: string;
 }) {
@@ -27,7 +27,7 @@ function StatCard({ icon: Icon, tone, label, value, sub, subClass = "text-mute" 
         <div className="text-xs font-medium text-mute">{label}</div>
         <div className={`grid h-9 w-9 place-items-center rounded-xl ${TONE[tone]}`}><Icon className="h-[18px] w-[18px]" /></div>
       </div>
-      <div className="mt-2 text-3xl font-bold tracking-tight">{value}</div>
+      <div className="fig mt-2 text-3xl font-semibold">{value}</div>
       <div className={`mt-0.5 text-sm ${subClass}`}>{sub}</div>
     </div>
   );
@@ -112,7 +112,7 @@ export default function Dashboard() {
             <div className="ml-auto flex gap-1">
               {RANGES.map((r) => (
                 <button key={r} onClick={() => setRange(r)}
-                  className={`rounded px-2 py-1 text-xs ${r === range ? "bg-brand text-white" : "text-mute hover:text-fg"}`}>{r}</button>
+                  className={`rounded px-2 py-1 text-xs ${r === range ? "bg-brand text-onbrand" : "text-mute hover:text-fg"}`}>{r}</button>
               ))}
               <button onClick={() => setSma20(!sma20)} className={`rounded px-2 py-1 text-xs ${sma20 ? "text-info" : "text-mute"}`}>SMA20</button>
               <button onClick={() => setSma50(!sma50)} className={`rounded px-2 py-1 text-xs ${sma50 ? "text-warn" : "text-mute"}`}>SMA50</button>
@@ -128,7 +128,7 @@ export default function Dashboard() {
             <span className="rounded bg-ai/15 px-2 py-0.5 text-xs text-ai">Ensemble model</span></div>
           {cur ? (<>
             <div className="text-xs text-mute">Expected size of swings, next 5 trading days</div>
-            <div className="w-fit bg-gradient-to-r from-blue-500 to-violet-500 bg-clip-text text-5xl font-bold tracking-tight text-transparent">{cur.forecast_vol_ann_pct}%</div>
+            <div className="fig w-fit text-5xl font-semibold">{cur.forecast_vol_ann_pct}%</div>
             <div className="mb-3 text-sm text-mute">annualized (about {cur.typical_daily_move_pct}% per day)</div>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between"><span className="text-mute">Recent (20 days)</span><span>{cur.recent_vol_ann_pct}%</span></div>

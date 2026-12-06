@@ -46,7 +46,7 @@ export default function Kenya() {
           <div className="grid gap-6 md:grid-cols-2">
             <div>
               <div className="text-xs text-mute">Central Bank Rate (CBR)</div>
-              <div className="text-3xl font-bold tracking-tight">{ind.cbr.value_pct.toFixed(2)}%</div>
+              <div className="fig text-3xl font-semibold">{ind.cbr.value_pct.toFixed(2)}%</div>
               <div className="text-sm text-fg2">{ind.cbr.decision} on {fmt(ind.cbr.decided_on)}</div>
               <div className="mt-1 text-xs text-mute">Last change: {ind.cbr.last_change.direction} from {ind.cbr.last_change.from_pct.toFixed(2)}% to {ind.cbr.last_change.to_pct.toFixed(2)}% on {fmt(ind.cbr.last_change.on)}.</div>
               <div className="mt-1 text-xs"><a className="text-brand hover:underline" href={ind.cbr.source_url} target="_blank" rel="noopener noreferrer">Source: {ind.cbr.source_name} &rarr;</a></div>
@@ -54,7 +54,7 @@ export default function Kenya() {
             </div>
             <div>
               <div className="text-xs text-mute">Inflation, {mon(ind.inflation.month)} (year on year)</div>
-              <div className="text-3xl font-bold tracking-tight">{ind.inflation.overall_pct.toFixed(1)}%</div>
+              <div className="fig text-3xl font-semibold">{ind.inflation.overall_pct.toFixed(1)}%</div>
               <div className="text-sm text-fg2">Previous month {ind.inflation.previous_pct.toFixed(1)}% &middot; published {fmt(ind.inflation.released_on)}</div>
               <div className="mt-1 text-xs text-mute">Core {ind.inflation.core_pct.toFixed(1)}% (was {ind.inflation.previous_core_pct.toFixed(1)}%) &middot; non-core {ind.inflation.non_core_pct.toFixed(1)}% (was {ind.inflation.previous_non_core_pct.toFixed(1)}%).</div>
               <div className="mt-1 text-xs text-mute">{ind.inflation.target_note} At {ind.inflation.overall_pct.toFixed(1)}%, inflation is {ind.derived.inflation_vs_target_band}.</div>
@@ -100,7 +100,7 @@ export default function Kenya() {
 
         <div className="card tone-ai">
           <Title icon={Link2} tone="ai">Official sources</Title>
-          <div className="mb-2 text-xs text-mute">Open these for the authoritative figures. Quantum AI links to them and does not copy their data.</div>
+          <div className="mb-2 text-xs text-mute">Open these for the authoritative figures. QUANTORA links to them and does not copy their data.</div>
           {LINKS.map(([name, url, what]) => (
             <div key={url} className="border-t border-line py-2.5 first:border-t-0">
               <a href={url} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-brand hover:underline">{name} &rarr;</a>
@@ -111,7 +111,7 @@ export default function Kenya() {
 
       <div className="card tone-brand text-sm text-fg2">
         <div className="mb-1 text-lg font-semibold">About NSE share prices</div>
-        Prices for companies listed on the Nairobi Securities Exchange are licensed data. Quantum AI does not show them yet, because
+        Prices for companies listed on the Nairobi Securities Exchange are licensed data. QUANTORA does not show them yet, because
         redistributing them needs a licence from the NSE. For live and historical NSE prices, use the exchange&apos;s own website or your broker.
         <div className="mt-2 text-xs text-mute">Educational only &mdash; not financial advice.</div>
       </div>
