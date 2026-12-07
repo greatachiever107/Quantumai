@@ -8,12 +8,12 @@ import Logo, { LogoMark } from "@/components/Logo";
 import { useTheme } from "@/lib/theme";
 
 const NAV: [string, string, LucideIcon, string][] = [
-  ["Dashboard", "/", LayoutDashboard, "Risk forecasts, trend context and tracked accuracy at a glance"],
+  ["Dashboard", "/dashboard", LayoutDashboard, "Risk forecasts, trend context and tracked accuracy at a glance"],
   ["Market Overview", "/market-overview", BarChart3, "Market stress and forecast risk across sectors"],
   ["Kenya", "/kenya", Landmark, "Kenyan markets hub: shilling rates, headlines and official sources"],
   ["Forecasts", "/forecasts", TrendingUp, "Next-5-day volatility forecast for every tracked stock"],
   ["Crypto", "/crypto", Coins, "Crypto volatility forecasts, tested direction models and news-event impact"],
-  ["Watchlist", "/#watchlist", Star, "Your tracked stocks"],
+  ["Watchlist", "/dashboard#watchlist", Star, "Your tracked stocks"],
   ["Portfolio", "/portfolio", Wallet, "A simulated portfolio sized by forecast risk"],
   ["Backtesting", "/backtesting", FlaskConical, "How risk-based position sizing performed historically"],
   ["News & Sentiment", "/news", Newspaper, "Headlines and sentiment from a connected news source"],
