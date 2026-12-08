@@ -20,6 +20,7 @@ export default function Chart({ candles, sma20, sma50 }: { candles: Candle[]; sm
   const theme = useTheme();
   useEffect(() => {
     if (!ref.current || candles.length === 0) return;
+    const k = chartColors(theme);
     const chart = createChart(ref.current, {
       autoSize: true,
       layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: chartColors(theme).text },
@@ -27,17 +28,17 @@ export default function Chart({ candles, sma20, sma50 }: { candles: Candle[]; sm
       rightPriceScale: { borderColor: chartColors(theme).grid }, timeScale: { borderColor: chartColors(theme).grid },
     });
     const cs = chart.addCandlestickSeries({
-      upColor: "#22c55e", downColor: "#ef4444", wickUpColor: "#22c55e", wickDownColor: "#ef4444", borderVisible: false,
+      upColor: k.up, downColor: k.down, wickUpColor: k.up, wickDownColor: k.down, borderVisible: false,
     });
     cs.setData(candles.map((c) => ({ time: c.date, open: c.open, high: c.high, low: c.low, close: c.close })));
     if (candles.some((c) => c.volume != null)) {
       const v = chart.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "" });
       v.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
       v.setData(candles.map((c) => ({ time: c.date, value: c.volume ?? 0,
-        color: c.close >= c.open ? "#22c55e55" : "#ef444455" })));
+        color: c.close >= c.open ? `${k.up}55` : `${k.down}55` })));
     }
-    if (sma20) chart.addLineSeries({ color: "#60a5fa", lineWidth: 1, priceLineVisible: false }).setData(sma(candles, 20));
-    if (sma50) chart.addLineSeries({ color: "#f59e0b", lineWidth: 1, priceLineVisible: false }).setData(sma(candles, 50));
+    if (sma20) chart.addLineSeries({ color: k.sma20, lineWidth: 1, priceLineVisible: false }).setData(sma(candles, 20));
+    if (sma50) chart.addLineSeries({ color: k.sma50, lineWidth: 1, priceLineVisible: false }).setData(sma(candles, 50));
     chart.timeScale().fitContent();
     return () => chart.remove();
   }, [candles, sma20, sma50, theme]);

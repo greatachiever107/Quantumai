@@ -343,3 +343,94 @@ def test_inflation_band_wording():
     import json as _json
     from backend import main as m
     assert m.kenya_indicators()["derived"]["inflation_vs_target_band"] in {"above the band", "within 0.5 points of the top of the band", "inside the band", "below the band"}
+
+
+# ------------------------------------------------------------------ Supabase auth (Phase 4b)
+def _sb_env(monkeypatch):
+    monkeypatch.setenv("SUPABASE_URL", "https://x.supabase.co")
+    monkeypatch.setenv("SUPABASE_ANON_KEY", "anon")
+    monkeypatch.delenv("PUBLIC_ENDPOINTS", raising=False)
+
+
+def test_supabase_gate_requires_valid_user(tmp_path, monkeypatch):
+    _sb_env(monkeypatch)
+    from backend import auth
+
+    async def fake_verify(token):
+        return {"id": "u1", "email": "a@b.co"} if token == "good" else None
+    monkeypatch.setattr(auth, "verify", fake_verify)
+    c, _ = client(tmp_path)
+    assert c.get("/api/v1/forecasts").status_code == 401
+    assert c.get("/api/v1/forecasts", headers={"Authorization": "Bearer bad"}).status_code == 401
+    assert c.get("/api/v1/forecasts", headers={"x-access-key": "anything"}).status_code == 401
+    assert c.get("/api/v1/forecasts", headers={"Authorization": "Bearer good"}).status_code == 200
+    assert c.get("/api/v1/health").status_code == 200
+    monkeypatch.setenv("PUBLIC_ENDPOINTS", "/api/v1/forecasts")                 # explicit opt-in only
+    assert c.get("/api/v1/forecasts").status_code == 200
+    assert c.get("/api/v1/watchlist").status_code == 401
+
+
+def test_supabase_outage_fails_closed(tmp_path, monkeypatch):
+    _sb_env(monkeypatch)
+    from backend import auth
+
+    async def boom(token):
+        raise auth.AuthUnavailable
+    monkeypatch.setattr(auth, "verify", boom)
+    c, _ = client(tmp_path)
+    assert c.get("/api/v1/forecasts", headers={"Authorization": "Bearer good"}).status_code == 503
+
+
+def test_per_user_watchlist_uses_users_token_and_not_shared_file(tmp_path, monkeypatch):
+    _sb_env(monkeypatch)
+    from backend import auth
+
+    async def fake_verify(token):
+        return {"id": "u1", "email": "a@b.co"} if token == "good" else None
+    monkeypatch.setattr(auth, "verify", fake_verify)
+    calls = []
+
+    class Resp:
+        def __init__(self, data): self._d = data
+        def raise_for_status(self): pass
+        def json(self): return self._d
+
+    def fake_request(**kw):
+        calls.append(kw)
+        return Resp([{"tickers": ["MSFT"]}] if kw["method"] == "GET" else None)
+    c, m = client(tmp_path)
+    monkeypatch.setattr(m.httpx, "request", fake_request)
+    h = {"Authorization": "Bearer good"}
+    assert c.get("/api/v1/watchlist", headers=h).json()["tickers"] == ["MSFT"]
+    assert calls[0]["params"]["user_id"] == "eq.u1" and calls[0]["headers"]["Authorization"] == "Bearer good"
+    assert c.put("/api/v1/watchlist", json={"tickers": ["aapl", "AAPL"]}, headers=h).json()["tickers"] == ["AAPL"]
+    assert calls[1]["json"]["user_id"] == "u1" and calls[1]["json"]["tickers"] == ["AAPL"]
+    assert c.put("/api/v1/watchlist", json={"tickers": ["BAD TICKER!"]}, headers=h).status_code == 422
+    assert not (tmp_path / "backend/watchlist.json").exists()                    # shared file untouched
+
+
+def test_auth_verify_caches_and_rejects(monkeypatch):
+    import asyncio
+    _sb_env(monkeypatch)
+    from backend import auth
+    auth._cache.clear()
+    calls = []
+
+    class Resp:
+        def __init__(self, code): self.status_code = code
+        def json(self): return {"id": "u1", "email": "a@b.co"}
+
+    class FakeClient:
+        def __init__(self, **k): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): return False
+        async def get(self, url, headers):
+            calls.append(headers["Authorization"])
+            return Resp(200 if "good" in headers["Authorization"] else 401)
+    monkeypatch.setattr(auth.httpx, "AsyncClient", FakeClient)
+    assert asyncio.run(auth.verify("good")) == {"id": "u1", "email": "a@b.co"}
+    asyncio.run(auth.verify("good"))
+    assert len(calls) == 1                                                       # second call served from cache
+    assert asyncio.run(auth.verify("bad")) is None
+    assert auth.bearer("Bearer abc") == "abc" and auth.bearer("bearer  abc ") == "abc"
+    assert auth.bearer("Basic abc") is None and auth.bearer("Bearer") is None and auth.bearer(None) is None

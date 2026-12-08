@@ -1,3 +1,5 @@
+import { authConfigured, supabaseBrowser } from "@/lib/supabase/client";
+
 export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
 
 export type Forecast = {
@@ -13,19 +15,33 @@ export type ListResp = { data_mode: string; note?: string; items: Row[] };
 function key(): Record<string, string> {
   try { const k = localStorage.getItem("access_key"); return k ? { "x-access-key": k } : {}; } catch { return {}; }
 }
+/** Supabase session token (if signed in), sent as a Bearer token. The API verifies it with Supabase on every request. */
+export async function authHeader(): Promise<Record<string, string>> {
+  if (!authConfigured) return {};
+  try {
+    const { data } = await supabaseBrowser().auth.getSession();
+    return data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {};
+  } catch { return {}; }
+}
+const headers = async (extra: Record<string, string> = {}) => ({ ...key(), ...(await authHeader()), ...extra });
+
 function check(r: Response, path: string) {
-  if (r.status === 401 && typeof window !== "undefined") window.dispatchEvent(new Event("locked"));
+  if (r.status === 401 && typeof window !== "undefined") {
+    // Signed in but rejected by the API: sign out once and show a message (avoids a login <-> dashboard loop).
+    if (authConfigured) void supabaseBrowser().auth.signOut().finally(() => window.location.assign("/login?error=session"));
+    else window.dispatchEvent(new Event("locked"));
+  }
   if (!r.ok) throw new Error(`${path} returned ${r.status}`);
 }
 
 export async function get<T>(path: string): Promise<T> {
-  const r = await fetch(`${API}/api/v1${path}`, { cache: "no-store", headers: key() });
+  const r = await fetch(`${API}/api/v1${path}`, { cache: "no-store", headers: await headers() });
   check(r, path);
   return r.json();
 }
 export async function put<T>(path: string, body: unknown): Promise<T> {
   const r = await fetch(`${API}/api/v1${path}`, {
-    method: "PUT", headers: { "Content-Type": "application/json", ...key() }, body: JSON.stringify(body),
+    method: "PUT", headers: await headers({ "Content-Type": "application/json" }), body: JSON.stringify(body),
   });
   check(r, path);
   return r.json();

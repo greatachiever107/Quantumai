@@ -5,9 +5,11 @@ Run from the PROJECT folder (the one with main.py and output/):
 Docs: http://127.0.0.1:8000/docs
 Every response says whether it is real project data ("live-data") or labelled
 DEMO sample data ("demo"). Demo data is never mixed with real data.
-No authentication yet - local use only.
+Access: set SUPABASE_URL + SUPABASE_ANON_KEY to require a signed-in user (Bearer token) on every /api/v1 call except /health;
+otherwise ACCESS_KEY (shared key) applies; with neither set the API is open (local use only).
 """
 import json
+import logging
 import os
 import html
 import re
@@ -17,12 +19,14 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
+import httpx
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from backend import auth as sbauth
 from backend import indicators as ind
 from backend.crypto_api import make_router
 from backend.sources import SOURCES
@@ -34,14 +38,26 @@ FUNDS = {"QQQ", "SPY"}                       # ETFs: not stocks (no earnings, ex
 DEFAULT_WL = ["AAPL", "MSFT", "NVDA", "AMZN", "TSLA", "JPM", "V", "WMT", "XOM", "JNJ"]
 RANGES = {"1M": 21, "3M": 63, "6M": 126, "1Y": 252, "5Y": 1260, "ALL": None}
 
+log = logging.getLogger("quantora.api")
 app = FastAPI(title="StockAI API", version="0.1.0")
 ACCESS_KEY = os.getenv("ACCESS_KEY", "")      # set on the server to make the API private
 
 
 async def gate(request: Request, call_next):
-    """If ACCESS_KEY is set, every /api/v1 call except /health needs a matching X-Access-Key header."""
+    """Every /api/v1 call except /health (and any PUBLIC_ENDPOINTS) needs a signed-in user, or the shared ACCESS_KEY."""
     path = request.url.path
-    if ACCESS_KEY and request.method != "OPTIONS" and path.startswith("/api/v1") and path != "/api/v1/health":
+    guarded = (request.method != "OPTIONS" and path.startswith("/api/v1") and path != "/api/v1/health"
+               and path not in sbauth.public_paths())
+    if guarded and sbauth.enabled():
+        token = sbauth.bearer(request.headers.get("authorization"))
+        try:
+            user = await sbauth.verify(token) if token else None
+        except sbauth.AuthUnavailable:
+            return JSONResponse({"detail": "auth service unavailable"}, status_code=503)
+        if not user:
+            return JSONResponse({"detail": "locked"}, status_code=401)
+        request.state.user, request.state.token = user, token
+    elif guarded and ACCESS_KEY:
         if not secrets.compare_digest(request.headers.get("x-access-key", ""), ACCESS_KEY):
             return JSONResponse({"detail": "locked"}, status_code=401)
     return await call_next(request)
@@ -462,7 +478,7 @@ def news(ticker: str | None = None, sentiment: str | None = Query(None, pattern=
     if not prov:
         return {**base, "data_mode": "none", "items": [], "stale": False,
                 "note": "No news key configured. Set FINNHUB_API_KEY (free at finnhub.io) to enable headlines."}
-    watch = sorted(set(get_watchlist().tickers) | {i.ticker for i in forecasts().items})
+    watch = sorted(set(_shared_watchlist().tickers) | {i.ticker for i in forecasts().items})
     key = prov + ":" + ",".join(watch)
     ttl = 1800 if prov == "finnhub" else 3 * 3600
     stale = False
@@ -719,15 +735,14 @@ class Watchlist(BaseModel):
     tickers: list[str]
 
 
-@app.get("/api/v1/watchlist", response_model=Watchlist)
-def get_watchlist():
+def _shared_watchlist() -> Watchlist:
+    """Server-wide list (also the news universe). Used directly when per-user auth is off."""
     if WL_FILE.exists():
         return Watchlist(tickers=json.loads(WL_FILE.read_text()))
     return Watchlist(tickers=DEFAULT_WL)
 
 
-@app.put("/api/v1/watchlist", response_model=Watchlist)
-def put_watchlist(w: Watchlist):
+def _clean_tickers(w: Watchlist) -> list[str]:
     clean = []
     for t in w.tickers:
         t = t.strip().upper()
@@ -737,6 +752,39 @@ def put_watchlist(w: Watchlist):
             clean.append(t)
     if len(clean) > 50:
         raise HTTPException(422, "Watchlist limited to 50 tickers")
+    return clean
+
+
+def _sb(request: Request, **kw):
+    """Call Supabase PostgREST as the signed-in user, so row-level security limits access to their own row."""
+    h = {"Authorization": f"Bearer {request.state.token}", "apikey": sbauth.anon_key(), "Content-Type": "application/json", **kw.pop("headers", {})}
+    try:
+        r = httpx.request(url=f"{sbauth.supabase_url()}/rest/v1/watchlists", headers=h, timeout=8, **kw)
+        r.raise_for_status()
+        return r.json()
+    except httpx.HTTPError as e:
+        log.warning("watchlist store error (%s)", type(e).__name__)
+        raise HTTPException(502, "Watchlist service unavailable")
+
+
+@app.get("/api/v1/watchlist", response_model=Watchlist)
+def get_watchlist(request: Request):
+    user = getattr(request.state, "user", None)
+    if not user:
+        return _shared_watchlist()
+    rows = _sb(request, method="GET", params={"select": "tickers", "user_id": f"eq.{user['id']}"})
+    return Watchlist(tickers=rows[0]["tickers"] if rows else DEFAULT_WL)
+
+
+@app.put("/api/v1/watchlist", response_model=Watchlist)
+def put_watchlist(w: Watchlist, request: Request):
+    clean = _clean_tickers(w)
+    user = getattr(request.state, "user", None)
+    if user:
+        _sb(request, method="POST", params={"on_conflict": "user_id"},
+            headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
+            json={"user_id": user["id"], "tickers": clean, "updated_at": datetime.now(timezone.utc).isoformat()})
+        return Watchlist(tickers=clean)
     WL_FILE.parent.mkdir(parents=True, exist_ok=True)
     WL_FILE.write_text(json.dumps(clean))
     return Watchlist(tickers=clean)

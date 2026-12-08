@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import Shell from "@/components/Shell";
+import ProfileCard from "@/components/auth/ProfileCard";
+import Button from "@/components/ui/Button";
 import { API, Row, get } from "@/lib/api";
 
 type Health = { status: string; project_dir: string; files_found: Record<string, boolean>; mode: string; news_configured?: boolean };
@@ -16,6 +18,7 @@ export default function Settings() {
   }, []);
   return (
     <Shell mode={h?.mode === "demo" ? "demo" : "live"} asOf={null}>
+      <ProfileCard />
       <div className="card tone-brand">
         <div className="mb-2 text-lg font-semibold">System status</div>
         {err ? <div className="text-down">API unreachable at {API} ({err})</div> : !h ? <div className="text-mute">Checking...</div> : (
@@ -44,8 +47,7 @@ export default function Settings() {
       <div className="card tone-warn text-sm">
         <div className="mb-1 text-lg font-semibold">Check the Kenya shilling feed</div>
         <div className="mb-2 text-fg2">Shows what the CBK/Frankfurter source returns, so the parser can be verified.</div>
-        <button onClick={() => { setRaw("Loading..."); get<{ raw?: string; error?: string }>("/fx/kes/raw").then((r) => setRaw(r.raw ?? r.error ?? "No data")).catch((e) => setRaw(String(e.message))); }}
-          className="rounded-xl bg-gradient-to-r from-brand to-ai px-3 py-2 text-sm font-semibold text-white">Show raw response</button>
+        <Button size="sm" onClick={() => { setRaw("Loading..."); get<{ raw?: string; error?: string }>("/fx/kes/raw").then((r) => setRaw(r.raw ?? r.error ?? "No data")).catch((e) => setRaw(String(e.message))); }}>Show raw response</Button>
         {raw && <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-xl bg-bg/70 p-3 text-xs text-fg2">{raw}</pre>}
       </div>
       <div className="card text-sm text-fg2 tone-info">

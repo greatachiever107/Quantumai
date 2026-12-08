@@ -40,7 +40,7 @@ export default function Portfolio() {
           <label className="text-sm text-mute">Capital $ <input type="number" min={100} value={cap} onChange={(e) => setCap(Math.max(100, Number(e.target.value)))}
             className="ml-1 w-28 rounded border border-line bg-bg px-2 py-1 text-fg outline-none" /></label>
           {(["forecast", "equal"] as const).map((m) => (
-            <button key={m} onClick={() => setMode(m)} className={`rounded px-3 py-1 text-sm ${mode === m ? "bg-brand text-white" : "text-mute"}`}>
+            <button key={m} onClick={() => setMode(m)} className={`rounded px-3 py-1 text-sm ${mode === m ? "bg-brand text-onbrand" : "text-mute"}`}>
               {m === "forecast" ? "Sized by forecast risk" : "Equal weight"}</button>))}
         </div>
         <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">

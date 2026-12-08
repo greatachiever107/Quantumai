@@ -2,28 +2,52 @@
 @tailwind components;
 @tailwind utilities;
 
-:root { /* light theme */
-  --bg: 236 241 251; --panel: 255 255 255; --line: 226 232 240; --mute: 100 116 139; --fg: 15 23 42; --fg2: 51 65 85;
-  --glow: 0.15; --up: 22 163 74; --down: 220 38 38; --ai: 124 58 237; --brand: 37 99 235; --warn: 180 83 9; --info: 2 132 199;
+/* ---------------------------------------------------------------------------------------------
+   QUANTORA design tokens (space-separated RGB so Tailwind can apply opacity).
+   Brand: Deep Forest #183B35 (24 59 53) - Soft Mint #B9E5D2 (185 229 210) - Warm Ivory #F5F0E6 (245 240 230)
+   Light: ivory canvas, forest actions.  Dark: deep-forest canvas, mint actions.
+   All text/background pairs below were checked for WCAG AA contrast (>= 4.5:1); see docs/DESIGN_SYSTEM.md.
+   --------------------------------------------------------------------------------------------- */
+:root {
+  --bg: 245 240 230;  --panel: 251 249 244;  --line: 224 217 202;
+  --fg: 20 38 34;     --fg2: 52 74 68;       --mute: 92 108 102;
+  --brand: 24 59 53;  --onbrand: 245 240 230;
+  --up: 28 120 80;    --down: 172 54 48;     --warn: 150 96 16;   --info: 31 104 124;   --ai: 58 112 96;
 }
 .dark {
-  --bg: 11 18 32; --panel: 17 26 46; --line: 31 42 68; --mute: 148 163 184; --fg: 241 245 249; --fg2: 203 213 225;
-  --glow: 0.2; --up: 34 197 94; --down: 239 68 68; --ai: 167 139 250; --brand: 37 99 235; --warn: 252 211 77; --info: 56 189 248;
+  --bg: 10 24 21;     --panel: 16 35 31;     --line: 38 64 58;
+  --fg: 245 240 230;  --fg2: 206 214 206;    --mute: 146 166 158;
+  --brand: 185 229 210; --onbrand: 24 59 53;
+  --up: 112 205 152;  --down: 236 118 104;   --warn: 232 186 96;  --info: 128 196 214;  --ai: 150 204 182;
 }
-body { @apply bg-bg text-fg antialiased; font-feature-settings: "cv11", "ss01"; letter-spacing: -0.005em;
-  background-image: radial-gradient(900px 420px at 18% -6%, rgb(37 99 235 / var(--glow)), transparent 70%),
-                    radial-gradient(700px 380px at 96% 0%, rgb(124 58 237 / calc(var(--glow) * 0.8)), transparent 70%);
-  background-repeat: no-repeat; background-attachment: fixed; }
+
+html { color-scheme: light; }
+html.dark { color-scheme: dark; }
+body { @apply bg-bg text-fg antialiased; font-feature-settings: "cv11", "ss01"; }
+::selection { background: #B9E5D2; color: #183B35; }
+
+/* Headings use Manrope; financial figures use JetBrains Mono via .fig */
+h1, h2, h3 { font-family: var(--font-display), "Inter Variable", system-ui, sans-serif; letter-spacing: -0.02em; }
 td, th, .tnum { font-variant-numeric: tabular-nums; }
-h1, h2, .font-semibold { letter-spacing: -0.015em; }
-.card { @apply bg-panel border border-line rounded-2xl p-5; position: relative; overflow: hidden;
-  background-image: linear-gradient(180deg, rgb(var(--tone, var(--brand)) / 0.07), transparent 55%);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 0.05), 0 10px 28px -14px rgb(15 23 42 / 0.2); }
-.card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px;
-  background: linear-gradient(90deg, rgb(var(--tone, var(--brand))), rgb(var(--tone2, var(--ai)))); }
-.tone-brand { --tone: var(--brand); } .tone-info { --tone: var(--info); --tone2: var(--brand); }
-.tone-warn { --tone: var(--warn); --tone2: var(--down); } .tone-ai { --tone: var(--ai); --tone2: var(--brand); }
-.tone-up { --tone: var(--up); --tone2: var(--info); }
-tbody tr:hover { background: rgb(var(--tone, var(--brand)) / 0.06); }
-.dark .card { box-shadow: 0 10px 28px -14px rgb(0 0 0 / 0.65); }
-.th { @apply text-xs text-mute font-medium text-left pb-2; }
+.fig { @apply font-mono; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+
+/* Surfaces: flat, hairline border, restrained radius (no gradients, no coloured top bars) */
+.card { @apply bg-panel border border-line rounded-xl p-5; position: relative; overflow: hidden; }
+.dark .card { box-shadow: none; }
+/* `tone-*` classes remain in existing markup as semantic hooks; they no longer paint anything. */
+tbody tr:hover { background: rgb(var(--brand) / 0.05); }
+.th { @apply text-[11px] uppercase tracking-wider text-mute font-semibold text-left pb-2; }
+
+/* Accessibility */
+:focus-visible { outline: 2px solid rgb(var(--brand)); outline-offset: 2px; border-radius: 4px; }
+.skip-link { position: absolute; left: 0.75rem; top: -4rem; z-index: 100; padding: 0.5rem 0.875rem; border-radius: 0.5rem;
+  background: rgb(var(--brand)); color: rgb(var(--onbrand)); font-weight: 600; font-size: 0.875rem; transition: top 0.15s; }
+.skip-link:focus { top: 0.75rem; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+/* Public-page entrance (CSS only; disabled by the reduced-motion rule above) */
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.reveal { animation: rise 0.6s ease-out both; }
+.reveal-2 { animation-delay: 0.12s; } .reveal-3 { animation-delay: 0.24s; }

@@ -1,226 +1,130 @@
-"use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarClock, CalendarDays, Gauge, Newspaper, Radar, ShieldCheck, Star, Target, TrendingUp } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
-import Chart from "@/components/Chart";
-import Title from "@/components/Title";
-import Shell from "@/components/Shell";
-import NewsList from "@/components/NewsList";
-import { Candle, CandlesResp, Forecast, ForecastsResp, ListResp, NewsResp, Row, get, put } from "@/lib/api";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Coins, Cpu, FlaskConical, Gauge, Landmark, Radar, ShieldCheck, Sparkles } from "lucide-react";
+import Logo from "@/components/Logo";
+import Button from "@/components/ui/Button";
+import ForecastPreview from "@/components/marketing/ForecastPreview";
+import { LOGIN_HREF, SIGNUP_HREF } from "@/lib/routes";
 
-const RANGES = ["1M", "3M", "6M", "1Y", "5Y"];
-const REGIME: Record<string, string> = {
-  Calm: "bg-up/15 text-up", Normal: "bg-mute/20 text-fg2",
-  Elevated: "bg-warn/20 text-warn", High: "bg-down/20 text-down",
+export const metadata: Metadata = {
+  title: { absolute: "QUANTORA | Quantitative Finance & AI Technology" },
+  description: "Analyze markets, forecast volatility and understand financial risk with machine-learning models that publish their own track record.",
+  openGraph: { title: "QUANTORA | Intelligence Beyond the Market", description: "Quantitative finance meets machine learning: volatility forecasts, risk analytics and backtesting.", type: "website" },
 };
-const pct = (n: number) => `${n >= 0 ? "\u25B2" : "\u25BC"} ${Math.abs(n)}%`;
-const Badge = ({ r }: { r: string | null }) =>
-  r ? <span className={`rounded px-2 py-0.5 text-xs ${REGIME[r] ?? ""}`}>{r}</span> : <span className="text-mute">-</span>;
 
-const TONE: Record<string, string> = { brand: "bg-brand/15 text-blue-600 dark:text-blue-400", info: "bg-info/15 text-info", warn: "bg-warn/15 text-warn", ai: "bg-ai/15 text-ai" };
-function StatCard({ icon: Icon, tone, label, value, sub, subClass = "text-mute" }: {
-  icon: LucideIcon; tone: string; label: string; value: string; sub: string; subClass?: string;
-}) {
+const NAV = [["Home", "#top"], ["Solutions", "#solutions"], ["Markets", "#markets"], ["Research", "#research"], ["About", "#about"]] as const;
+
+const CAPS = [
+  [Sparkles, "AI-Powered Market Intelligence", "Machine-learning models and rule-based news tagging turn market data into risk context. No price targets and no buy or sell calls."],
+  [Gauge, "Volatility Forecasting", "Five-day forecasts from an ensemble of EWMA, ridge and gradient-boosting models, scored against a naive baseline."],
+  [ShieldCheck, "Quantitative Risk Analytics", "See whether expected risk is calm or elevated against each asset's own history, with ranges instead of false precision."],
+  [Radar, "Algorithmic Research", "Event studies on earnings, FOMC and jobs reports show when markets genuinely move more, and when they don't."],
+  [FlaskConical, "Financial Backtesting", "Walk-forward validation and position-sizing backtests, including the results that don't flatter the model."],
+  [Coins, "Cryptocurrency Intelligence", "Volatility forecasts with 80% ranges for ten major coins. Direction is shown only if a model passes validation."],
+  [Landmark, "Kenyan Economic Indicators", "Central Bank Rate, inflation and shilling exchange rates from official sources, with freshness warnings."],
+  [Cpu, "Financial Data Science", "A reproducible pipeline with automated data checks before every publish and a public track record."],
+] as const;
+
+const FINDINGS = [
+  ["−16%", "Forecast error vs a naive baseline", "In walk-forward testing the ensemble's mean absolute error was about 16% lower. Live tracking is still young: 63 forecasts over 6 weeks, closer than naive 54% of the time."],
+  ["3.05×", "Typical move on earnings day", "Across 400 earnings events, stocks moved about three times a normal day. FOMC days showed about 1.2×, and jobs reports showed no significant effect on single stocks."],
+  ["0 of 12", "Crypto direction models validated", "None beat chance under strict testing, so QUANTORA shows crypto volatility, not direction. We publish negative results."],
+] as const;
+
+export default function Home() {
   return (
-    <div className={`card tone-${tone}`}>
-      <div className="flex items-start justify-between">
-        <div className="text-xs font-medium text-mute">{label}</div>
-        <div className={`grid h-9 w-9 place-items-center rounded-xl ${TONE[tone]}`}><Icon className="h-[18px] w-[18px]" /></div>
-      </div>
-      <div className="mt-2 text-3xl font-bold tracking-tight">{value}</div>
-      <div className={`mt-0.5 text-sm ${subClass}`}>{sub}</div>
-    </div>
-  );
-}
+    <div id="top">
+      <header className="sticky top-0 z-40 border-b border-line bg-bg/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3.5">
+          <Link href="/" aria-label="QUANTORA home"><Logo /></Link>
+          <nav aria-label="Main" className="hidden items-center gap-7 text-sm font-medium text-fg2 md:flex">
+            {NAV.map(([n, h]) => <a key={n} href={h} className="hover:text-fg">{n}</a>)}
+          </nav>
+          <div className="hidden items-center gap-2 md:flex">
+            <Button href={LOGIN_HREF} variant="ghost">Log in</Button><Button href={SIGNUP_HREF}>Get Started</Button>
+          </div>
+          <details className="relative md:hidden">
+            <summary className="cursor-pointer list-none rounded-lg border border-line bg-panel px-3 py-2 text-sm font-semibold">Menu</summary>
+            <div className="absolute right-0 mt-2 w-56 space-y-1 rounded-xl border border-line bg-panel p-2 shadow-lg">
+              {NAV.map(([n, h]) => <a key={n} href={h} className="block rounded-lg px-3 py-2 text-sm hover:bg-fg/5">{n}</a>)}
+              <Button href={LOGIN_HREF} variant="secondary" className="w-full">Log in</Button><Button href={SIGNUP_HREF} className="w-full">Get Started</Button>
+            </div>
+          </details>
+        </div>
+      </header>
 
-export default function Dashboard() {
-  const [fc, setFc] = useState<ForecastsResp | null>(null);
-  const [wl, setWl] = useState<string[]>([]);
-  const [track, setTrack] = useState<ListResp | null>(null);
-  const [cal, setCal] = useState<ListResp | null>(null);
-  const [sel, setSel] = useState("TSLA");
-  const [range, setRange] = useState("1Y");
-  const [candles, setCandles] = useState<Candle[]>([]);
-  const [cMode, setCMode] = useState("");
-  const [cErr, setCErr] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [err, setErr] = useState("");
-  const [sma20, setSma20] = useState(true);
-  const [sma50, setSma50] = useState(true);
-  const [add, setAdd] = useState("");
-  const [tr, setTr] = useState<Record<string, Row>>({});
-  const [news, setNews] = useState<NewsResp | null>(null);
-  const [ix, setIx] = useState<Record<string, string | number | null> | null>(null);
-  const [cSrc, setCSrc] = useState("");
+      <main id="main">
+        <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-20 pt-16 md:grid-cols-[1.1fr_1fr] md:pt-24">
+          <div>
+            <p className="reveal text-xs font-semibold uppercase tracking-[0.2em] text-mute">Quantitative Finance &amp; AI Technology</p>
+            <h1 className="reveal reveal-2 mt-5 text-5xl font-extrabold leading-[1.05] md:text-6xl">Intelligence Beyond the Market.</h1>
+            <p className="reveal reveal-3 mt-6 max-w-xl text-lg leading-relaxed text-fg2">Where quantitative finance meets artificial intelligence. Discover smarter ways to analyze markets, forecast volatility and understand financial risk.</p>
+            <div className="reveal reveal-3 mt-9 flex flex-wrap gap-3"><Button href={SIGNUP_HREF} size="lg">Get Started</Button><Button href="#solutions" variant="secondary" size="lg">Explore Platform</Button></div>
+          </div>
+          <figure className="reveal reveal-3" aria-label="Illustration of a volatility forecast range">
+            <svg viewBox="0 0 480 320" className="w-full rounded-xl border border-line bg-panel" role="img" aria-label="Illustration: a widening range of possible outcomes around a central path">
+              <g className="stroke-line" strokeWidth="1">{[60, 120, 180, 240].map((y) => <line key={y} x1="24" x2="456" y1={y} y2={y} />)}</g>
+              <path d="M24 170 C140 165 200 150 300 120 L456 40 L456 280 L300 215 C200 185 140 178 24 170Z" className="fill-brand/10" />
+              <path d="M24 170 C140 165 200 150 300 120 L456 70" className="stroke-brand/40" fill="none" strokeWidth="1.5" />
+              <path d="M24 170 C140 175 200 190 300 215 L456 255" className="stroke-brand/40" fill="none" strokeWidth="1.5" />
+              <path d="M24 170 C140 170 200 170 300 168 L456 162" className="stroke-brand" fill="none" strokeWidth="2.5" strokeLinecap="round" />
+              <circle cx="24" cy="170" r="4" className="fill-brand" />
+            </svg>
+            <figcaption className="mt-2 text-xs text-mute">Illustration only, not market data. Volatility forecasts describe the size of expected moves, not their direction.</figcaption>
+          </figure>
+        </section>
 
-  useEffect(() => {
-    Promise.all([
-      get<ForecastsResp>("/forecasts"), get<{ tickers: string[] }>("/watchlist"),
-      get<ListResp>("/tracking/summary"), get<ListResp>("/calendar?days=30"), get<ListResp>("/trend"),
-    ]).then(([f, w, t, c, trd]) => {
-      setFc(f); setWl(w.tickers); setTrack(t); setCal(c);
-      setTr(Object.fromEntries(trd.items.map((r) => [String(r.ticker), r])));
-      if (f.items.length && !f.items.some((i) => i.ticker === "TSLA")) setSel(f.items[0].ticker);
-    }).catch((e) => setErr(`Cannot reach the API (${e.message}). Is the backend running on port 8000?`));
-  }, []);
-
-  useEffect(() => { get<NewsResp>("/news?limit=4").then(setNews).catch(() => {}); }, []);
-  useEffect(() => { setIx(null); get<Record<string, string | number | null>>(`/indicators/${sel}`).then(setIx).catch(() => setIx(null)); }, [sel]);
-
-  useEffect(() => {
-    setLoading(true); setCErr("");
-    get<CandlesResp>(`/candles/${sel}?range=${range}`)
-      .then((r) => { setCandles(r.candles); setCMode(r.data_mode); setCSrc(`${r.frequency ?? ""} - ${r.source ?? ""}`); })
-      .catch((e) => { setCandles([]); setCErr(e.message); })
-      .finally(() => setLoading(false));
-  }, [sel, range]);
-
-  const byT = useMemo(() => Object.fromEntries((fc?.items ?? []).map((f) => [f.ticker, f])), [fc]);
-  const cur: Forecast | undefined = byT[sel];
-  const items = fc?.items ?? [];
-  const top = [...items].sort((a, b) => b.forecast_vol_ann_pct - a.forecast_vol_ann_pct)[0];
-  const rise = [...items].sort((a, b) => b.change_pct - a.change_pct)[0];
-  const earn = items.filter((i) => i.earnings_in_window);
-  const live = track?.items.find((r) => r.source === "live") ?? track?.items.find((r) => r.source === "all");
-  const radar = [...items].sort((a, b) => Number(b.earnings_in_window) - Number(a.earnings_in_window) || b.change_pct - a.change_pct);
-
-  const saveWl = useCallback((next: string[]) => {
-    put<{ tickers: string[] }>("/watchlist", { tickers: next }).then((r) => setWl(r.tickers)).catch((e) => setErr(e.message));
-  }, []);
-
-  return (
-    <Shell mode={fc?.data_mode ?? ""} asOf={fc?.as_of ?? null} tickers={items.map((i) => i.ticker)} onPick={setSel}>
-      {err && <div className="card border-down text-down">{err}</div>}
-      {!fc && !err && <div className="card tone-warn text-sm text-fg2">Loading your data... the free server sleeps when idle and can take up to a minute to wake up.</div>}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard icon={Gauge} tone="brand" label="Highest expected risk" value={top?.ticker ?? "-"}
-          sub={top ? `${top.forecast_vol_ann_pct}% annualized` : ""} />
-        <StatCard icon={TrendingUp} tone="info" label="Biggest forecast rise" value={rise?.ticker ?? "-"}
-          sub={rise ? pct(rise.change_pct) + " vs recent" : ""} subClass="text-info" />
-        <StatCard icon={CalendarClock} tone="warn" label="Earnings in next 5 days" value={String(earn.length)}
-          sub={earn.map((e) => e.ticker).join(", ") || "none"} />
-        <StatCard icon={ShieldCheck} tone="ai" label="Forecasts closer than naive" value={live ? `${live.closer_than_naive_pct}%` : "-"}
-          sub={live ? `${live.forecasts} scored (${live.source})` : "no scored forecasts yet"} />
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="card tone-brand flex flex-col lg:col-span-2">
-          <div className="mb-2 flex flex-wrap items-center gap-2">
-            <div className="text-lg font-semibold">{sel}</div>
-            {cMode === "demo" && <span className="rounded bg-warn/20 px-2 py-0.5 text-xs text-warn">DEMO prices</span>}
-            {cSrc && <span className="text-xs text-mute">{cSrc}</span>}
-            <div className="ml-auto flex gap-1">
-              {RANGES.map((r) => (
-                <button key={r} onClick={() => setRange(r)}
-                  className={`rounded px-2 py-1 text-xs ${r === range ? "bg-brand text-white" : "text-mute hover:text-fg"}`}>{r}</button>
+        <section id="solutions" className="border-y border-line bg-panel py-20">
+          <div className="mx-auto max-w-6xl px-5">
+            <h2 className="text-3xl font-extrabold md:text-4xl">One platform, eight capabilities</h2>
+            <p className="mt-3 max-w-2xl text-fg2">Built on classical machine learning and statistics, tested out-of-sample, and honest about what the evidence supports.</p>
+            <div className="mt-10 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
+              {CAPS.map(([Icon, t, d]) => (
+                <div key={t} className="bg-panel p-6"><Icon className="h-5 w-5 text-brand" aria-hidden="true" /><h3 className="mt-4 text-base font-bold">{t}</h3><p className="mt-2 text-sm leading-relaxed text-fg2">{d}</p></div>
               ))}
-              <button onClick={() => setSma20(!sma20)} className={`rounded px-2 py-1 text-xs ${sma20 ? "text-info" : "text-mute"}`}>SMA20</button>
-              <button onClick={() => setSma50(!sma50)} className={`rounded px-2 py-1 text-xs ${sma50 ? "text-warn" : "text-mute"}`}>SMA50</button>
             </div>
           </div>
-          {loading ? <div className="flex min-h-[360px] flex-1 items-center justify-center text-mute">Loading chart...</div>
-            : cErr ? <div className="flex min-h-[360px] flex-1 items-center justify-center text-down">No price data for {sel} ({cErr})</div>
-            : <div className="relative min-h-[360px] flex-1"><div className="absolute inset-0"><Chart candles={candles} sma20={sma20} sma50={sma50} /></div></div>}
-        </div>
+        </section>
 
-        <div className="card tone-ai">
-          <div className="mb-3 flex items-center justify-between"><Title icon={Gauge} tone="ai" mb="">Volatility forecast</Title>
-            <span className="rounded bg-ai/15 px-2 py-0.5 text-xs text-ai">Ensemble model</span></div>
-          {cur ? (<>
-            <div className="text-xs text-mute">Expected size of swings, next 5 trading days</div>
-            <div className="w-fit bg-gradient-to-r from-blue-500 to-violet-500 bg-clip-text text-5xl font-bold tracking-tight text-transparent">{cur.forecast_vol_ann_pct}%</div>
-            <div className="mb-3 text-sm text-mute">annualized (about {cur.typical_daily_move_pct}% per day)</div>
-            <div className="space-y-2 text-sm">
-              <div className="flex justify-between"><span className="text-mute">Recent (20 days)</span><span>{cur.recent_vol_ann_pct}%</span></div>
-              <div className="flex justify-between"><span className="text-mute">Change vs recent</span>
-                <span className="text-info">{pct(cur.change_pct)}</span></div>
-              <div className="flex justify-between"><span className="text-mute">Regime vs own history</span><Badge r={cur.regime} /></div>
-              <div className="flex justify-between"><span className="text-mute">Next earnings</span>
-                <span>{cur.next_earnings ?? "-"}{cur.earnings_in_window && <span className="ml-1 text-warn">&#9733; in window</span>}</span></div>
+        <section id="markets" className="mx-auto max-w-6xl px-5 py-20">
+          <h2 className="text-3xl font-extrabold md:text-4xl">See the platform, with real output</h2>
+          <p className="mt-3 mb-8 max-w-2xl text-fg2">This preview reads live from the QUANTORA forecast service. If the service is offline or in demo mode, it says so instead of showing placeholder numbers.</p>
+          <ForecastPreview />
+        </section>
+
+        <section id="research" className="border-y border-line bg-panel py-20">
+          <div className="mx-auto max-w-6xl px-5">
+            <h2 className="text-3xl font-extrabold md:text-4xl">Research and insights</h2>
+            <p className="mt-3 max-w-2xl text-fg2">What our own testing found, including the findings that cut against the hype. Results from the project snapshot of 30 November 2026.</p>
+            <div className="mt-10 grid gap-6 md:grid-cols-3">
+              {FINDINGS.map(([n, t, d]) => (
+                <article key={t} className="rounded-xl border border-line bg-bg p-6"><div className="fig text-4xl font-semibold text-brand">{n}</div><h3 className="mt-3 text-base font-bold">{t}</h3><p className="mt-2 text-sm leading-relaxed text-fg2">{d}</p></article>
+              ))}
             </div>
-            {tr[sel] && (
-              <div className="mt-4 border-t border-line pt-3 text-sm">
-                <div className="mb-1 flex items-center justify-between"><span className="font-semibold">Trend context</span>
-                  <span className={tr[sel].label === "Uptrend" ? "text-up" : tr[sel].label === "Downtrend" ? "text-down" : "text-mute"}>{String(tr[sel].label)}</span></div>
-                {([["vs 50-day avg", "vs_sma50_pct"], ["vs 200-day avg", "vs_sma200_pct"], ["1 month", "ret_1m_pct"], ["3 months", "ret_3m_pct"], ["From 52-week high", "off_52w_high_pct"]] as const).map(([lbl, k]) => {
-                  const v = Number(tr[sel][k]);
-                  return (<div key={k} className="flex justify-between"><span className="text-mute">{lbl}</span>
-                    <span className={v > 0 ? "text-up" : v < 0 ? "text-down" : ""}>{v > 0 ? "+" : ""}{v}%</span></div>);
-                })}
-                <div className="mt-1 text-xs text-mute">Describes where the price has been. It is not a forecast of direction.</div>
-              </div>)}
-            {ix && ix.rsi14 != null && (
-              <div className="mt-4 border-t border-line pt-3 text-sm">
-                <div className="mb-1 font-semibold">Indicators (computed locally)</div>
-                <div className="flex justify-between"><span className="text-mute">RSI (14)</span><span>{Number(ix.rsi14).toFixed(1)} <span className="text-xs text-mute">{String(ix.rsi_zone)}</span></span></div>
-                <div className="flex justify-between"><span className="text-mute">MACD</span><span className="text-xs text-fg2">{String(ix.macd_state)}</span></div>
-                <div className="flex justify-between"><span className="text-mute">Bollinger %B</span><span>{ix.bollinger_pct_b != null ? Number(ix.bollinger_pct_b).toFixed(2) : "-"} <span className="text-xs text-mute">{ix.bollinger_state ? String(ix.bollinger_state) : ""}</span></span></div>
-                <div className="flex justify-between"><span className="text-mute">ATR (14)</span><span>{ix.atr14_pct_of_price}% of price</span></div>
-                <div className="mt-1 text-xs text-mute">Summaries of past prices, not trading signals.</div>
-              </div>)}
-            <div className="mt-3 text-xs text-mute">&#9650; = expected risk up, &#9660; = down. This describes risk, not a price call.</div>
-          </>) : <div className="text-sm text-mute">No forecast for {sel}.</div>}
-        </div>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="card tone-brand" id="watchlist">
-          <Title icon={Star} tone="brand">Watchlist</Title>
-          <table className="w-full text-sm"><thead><tr><th className="th">Ticker</th><th className="th">Forecast</th><th className="th">Change</th><th className="th">Regime</th><th /></tr></thead>
-            <tbody>{wl.map((t) => { const f = byT[t]; return (
-              <tr key={t} className="cursor-pointer border-t border-line hover:bg-fg/5" onClick={() => setSel(t)}>
-                <td className="py-1.5 font-medium">{t}</td><td>{f ? `${f.forecast_vol_ann_pct}%` : "-"}</td>
-                <td className="text-info">{f ? pct(f.change_pct) : "-"}</td>
-                <td><Badge r={f?.regime ?? null} /></td>
-                <td><button className="text-mute hover:text-down" onClick={(e) => { e.stopPropagation(); saveWl(wl.filter((x) => x !== t)); }}>&times;</button></td>
-              </tr>); })}</tbody></table>
-          <input value={add} onChange={(e) => setAdd(e.target.value.toUpperCase())}
-            onKeyDown={(e) => { if (e.key === "Enter" && add) { saveWl([...wl, add]); setAdd(""); } }}
-            placeholder="Add ticker + Enter" className="mt-2 w-full rounded border border-line bg-bg px-2 py-1 text-sm outline-none" />
-        </div>
-
-        <div className="card tone-warn">
-          <Title icon={Radar} tone="warn">Risk radar</Title>
-          <div className="mb-2 text-xs text-mute">Earnings first, then biggest forecast rise</div>
-          {radar.map((f) => (
-            <div key={f.ticker} onClick={() => setSel(f.ticker)} className="flex cursor-pointer items-center justify-between border-t border-line py-1.5 text-sm hover:bg-fg/5">
-              <span className="font-medium">{f.ticker}{f.earnings_in_window && <span className="ml-1 text-warn">&#9733;</span>}</span>
-              <span className="text-mute">{f.forecast_vol_ann_pct}%</span>
-              <span className="text-info">{pct(f.change_pct)}</span>
-            </div>))}
-        </div>
-
-        <div className="card tone-ai">
-          <Title icon={CalendarDays} tone="ai">Upcoming events (30 days)</Title>
-          {cal?.items.length ? cal.items.slice(0, 10).map((e, i) => (
-            <div key={i} className="flex justify-between border-t border-line py-1.5 text-sm">
-              <span className="text-mute">{String(e.date)}</span><span>{e.ticker ? `${e.ticker} earnings` : String(e.type)}</span></div>))
-            : <div className="text-sm text-mute">No events found. Run build_events.py and fetch_earnings.py.</div>}
-        </div>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="card tone-up lg:col-span-2">
-          <Title icon={Target} tone="up">Forecast tracking (scored on what actually happened)</Title>
-          {track?.items.length ? (
-            <table className="w-full text-sm"><thead><tr>{["Set", "Scored", "Model err", "Naive err", "Closer than naive", "Direction hit"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
-              <tbody>{track.items.map((r) => (
-                <tr key={String(r.source)} className="border-t border-line"><td className="py-1.5">{String(r.source)}</td><td>{r.forecasts}</td>
-                  <td>{r.ens_mae}</td><td>{r.naive_mae}</td><td>{r.closer_than_naive_pct}%</td><td>{r.direction_hit_pct}%</td></tr>))}</tbody></table>
-          ) : <div className="text-sm text-mute">No tracking results yet. Run track_forecasts.py.</div>}
-          <div className="mt-2 text-xs text-mute">&ldquo;live&rdquo; = saved in real time; &ldquo;backfill&rdquo; = rebuilt from past data (not a live record).</div>
-          <div className="mt-4 grid gap-3 border-t border-line pt-3 text-sm sm:grid-cols-3">
-            <div><div className="font-medium">Model error vs naive</div><div className="text-xs text-mute">Average size of the miss, in daily volatility. Lower is better. The naive rule is &ldquo;same as the last 20 days&rdquo;.</div></div>
-            <div><div className="font-medium">Closer than naive</div><div className="text-xs text-mute">How often the model&rsquo;s forecast landed nearer the actual outcome than the naive rule did.</div></div>
-            <div><div className="font-medium">Direction hit</div><div className="text-xs text-mute">How often the model correctly called whether volatility would rise or fall.</div></div>
           </div>
-          <div className="mt-3 text-xs text-mute">Live results build up one week at a time, after each weekly update scores the previous forecast.</div>
+        </section>
+
+        <section id="about" className="mx-auto max-w-6xl px-5 py-20">
+          <div className="grid gap-10 md:grid-cols-2">
+            <div><h2 className="text-3xl font-extrabold md:text-4xl">About QUANTORA</h2>
+              <p className="mt-4 leading-relaxed text-fg2">QUANTORA is a quantitative finance and AI technology platform. It combines mathematical modelling, machine learning and financial data analytics to help people understand risk. Every model is scored against a simple baseline, and the results are published whether or not they are flattering.</p></div>
+            <div className="rounded-xl bg-forest p-8 text-ivory"><h2 className="text-2xl font-extrabold text-ivory">Start with the evidence.</h2>
+              <p className="mt-3 text-sm leading-relaxed text-ivory/80">Explore forecasts, backtests and the model track record in the dashboard.</p>
+              <Link href={SIGNUP_HREF} className="mt-6 inline-flex rounded-lg bg-mint px-5 py-3 text-sm font-semibold text-forest hover:bg-mint/90">Get Started</Link></div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-line bg-panel">
+        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-12 md:grid-cols-[1.4fr_1fr_1fr]">
+          <div><Logo descriptor /><p className="mt-4 max-w-sm text-xs leading-relaxed text-mute">QUANTORA provides educational analytics, not investment advice. Forecasts describe the expected size of price movements, not their direction, and can be wrong. Past performance does not guarantee future results. Market data shown is end-of-day and may be delayed or incomplete. Consult a licensed adviser before making financial decisions.</p></div>
+          <nav aria-label="Platform" className="text-sm"><div className="mb-3 text-xs font-semibold uppercase tracking-wider text-mute">Platform</div>
+            <ul className="space-y-2 text-fg2">{[["Dashboard", "/dashboard"], ["Forecasts", "/forecasts"], ["Crypto", "/crypto"], ["Kenya", "/kenya"], ["Backtesting", "/backtesting"]].map(([n, h]) => <li key={n}><Link href={h} className="hover:text-fg">{n}</Link></li>)}</ul></nav>
+          <nav aria-label="Company" className="text-sm"><div className="mb-3 text-xs font-semibold uppercase tracking-wider text-mute">Company</div>
+            <ul className="space-y-2 text-fg2">{NAV.slice(1).map(([n, h]) => <li key={n}><a href={h} className="hover:text-fg">{n}</a></li>)}</ul></nav>
         </div>
-        <div className="card tone-info"><Title icon={Newspaper} tone="info">News &amp; sentiment</Title>
-          {news && news.items.length > 0 ? <NewsList items={news.items} compact />
-            : <div className="text-sm text-mute">{news ? news.note : "Loading headlines..."}</div>}
-          <a href="/news" className="mt-3 block text-xs font-medium text-brand hover:underline">All news &rarr;</a></div>
-      </div>
-    </Shell>
+        <div className="border-t border-line py-5 text-center text-xs text-mute">© 2026 QUANTORA. All rights reserved.</div>
+      </footer>
+    </div>
   );
 }

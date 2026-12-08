@@ -2,7 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 const TONE: Record<string, string> = {
-  brand: "bg-brand/15 text-blue-600 dark:text-blue-400", info: "bg-info/15 text-info",
+  brand: "bg-brand/10 text-brand", info: "bg-info/15 text-info",
   warn: "bg-warn/15 text-warn", ai: "bg-ai/15 text-ai", up: "bg-up/15 text-up",
 };
 
