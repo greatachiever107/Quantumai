@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { API, ForecastsResp } from "@/lib/api";
+import { API, ForecastsResp, authHeader } from "@/lib/api";
 import { Badge, pct } from "@/lib/ui";
 
 /** Real forecasts from the API. Never shows simulated numbers: demo/locked/offline states show a message instead. */
@@ -8,7 +8,8 @@ export default function ForecastPreview() {
   const [d, setD] = useState<ForecastsResp | null>(null);
   const [state, setState] = useState<"loading" | "ok" | "locked" | "demo" | "offline">("loading");
   useEffect(() => {
-    fetch(`${API}/api/v1/forecasts`, { cache: "no-store" })
+    authHeader()
+      .then((h) => fetch(`${API}/api/v1/forecasts`, { cache: "no-store", headers: h }))
       .then(async (r) => {
         if (r.status === 401) return setState("locked");
         if (!r.ok) throw new Error(String(r.status));

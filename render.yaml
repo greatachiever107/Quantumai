@@ -11,8 +11,12 @@ services:
         value: /opt/render/project/src/snapshot
       - key: CORS_ORIGINS
         sync: false          # your Vercel URL, e.g. https://stockai.vercel.app
+      - key: SUPABASE_URL
+        sync: false          # https://YOUR-PROJECT-REF.supabase.co (enables per-user login on the API)
+      - key: SUPABASE_ANON_KEY
+        sync: false          # public anon/publishable key ONLY - never the service_role key
       - key: ACCESS_KEY
-        sync: false          # a long random passphrase
+        sync: false          # legacy shared key; ignored once SUPABASE_URL + SUPABASE_ANON_KEY are set
       - key: NEWS_API_KEY
         sync: false          # free key from alphavantage.co/support
       - key: FINNHUB_API_KEY

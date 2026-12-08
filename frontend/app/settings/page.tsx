@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Shell from "@/components/Shell";
+import ProfileCard from "@/components/auth/ProfileCard";
 import Button from "@/components/ui/Button";
 import { API, Row, get } from "@/lib/api";
 
@@ -17,6 +18,7 @@ export default function Settings() {
   }, []);
   return (
     <Shell mode={h?.mode === "demo" ? "demo" : "live"} asOf={null}>
+      <ProfileCard />
       <div className="card tone-brand">
         <div className="mb-2 text-lg font-semibold">System status</div>
         {err ? <div className="text-down">API unreachable at {API} ({err})</div> : !h ? <div className="text-mute">Checking...</div> : (

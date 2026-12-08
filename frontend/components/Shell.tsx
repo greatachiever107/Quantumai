@@ -5,6 +5,7 @@ import { ReactNode, useState } from "react";
 import { BarChart3, Coins, Cpu, Landmark, FlaskConical, LayoutDashboard, Menu, Moon, Newspaper, Search, Settings, Star, Sun, TrendingUp, Wallet, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Logo, { LogoMark } from "@/components/Logo";
+import UserMenu from "@/components/auth/UserMenu";
 import { useTheme } from "@/lib/theme";
 
 const NAV: [string, string, LucideIcon, string][] = [
@@ -83,6 +84,7 @@ export default function Shell({ children, mode, asOf, tickers = [], onPick = () 
               ? <span className="flex items-center gap-1.5 rounded-full bg-warn/15 px-3 py-1 font-medium text-warn"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-warn" />Waiting for data...</span>
               : <span className="flex items-center gap-1.5 rounded-full bg-up/15 px-3 py-1 font-medium text-up"><span className="h-1.5 w-1.5 rounded-full bg-up" />Project data</span>}
             <span className="text-mute">{asOf ? `Prices through ${asOf} (end of day)` : ""}</span>
+            <UserMenu />
             <button onClick={toggle} aria-label="Toggle light or dark theme"
               className="grid h-9 w-9 place-items-center rounded-lg border border-line bg-panel text-fg2 hover:bg-fg/5">
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
