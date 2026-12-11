@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import Shell from "@/components/Shell";
+import { PageStatus } from "@/components/DashboardChrome";
 import { get } from "@/lib/api";
 import { Badge, pct } from "@/lib/ui";
 
@@ -18,7 +18,8 @@ export default function Overview() {
   }, []);
   const ok = o && o.data_mode === "live-data";
   return (
-    <Shell mode={ok ? "live" : ""} asOf={ok ? o.as_of : null}>
+    <>
+      <PageStatus mode={ok ? "live-data" : ""} asOf={ok ? o.as_of : null} />
       {err && <div className="card text-down">Cannot reach the API ({err}).</div>}
       {o && !ok && <div className="card text-mute tone-brand">No overview yet. Run the weekly refresh so forecasts and prices exist.</div>}
       {ok && (<>
@@ -57,6 +58,6 @@ export default function Overview() {
           <div className="mt-2 text-xs text-mute">Covers the 10 tracked stocks only. Index quotes (S&amp;P 500, Nasdaq, Dow), breadth and movers need a market-data provider and are not shown.</div>
         </div>
       </>)}
-    </Shell>
+    </>
   );
 }

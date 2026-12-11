@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Coins, Gauge, Newspaper, ShieldCheck, Zap } from "lucide-react";
 import Chart from "@/components/Chart";
-import Shell from "@/components/Shell";
+import { PageStatus } from "@/components/DashboardChrome";
 import Title from "@/components/Title";
 import { CandlesResp, get } from "@/lib/api";
 import { Badge, timeAgo } from "@/lib/ui";
@@ -101,7 +101,8 @@ export default function CryptoPage() {
   const news_for = useMemo(() => (news?.items ?? []).filter((n) => n.coins.length === 0 || n.coins.includes(sym)), [news, sym]);
 
   return (
-    <Shell mode={ready ? "live" : ""} asOf={ready ? ov?.as_of ?? null : null}>
+    <>
+      <PageStatus mode={ov?.data_mode ?? ""} asOf={ready ? ov?.as_of ?? null : null} />
       {err && <div className="card text-down">Cannot reach the API ({err}).</div>}
       {ov && !ready && <div className="card tone-warn text-sm text-fg2">{ov.note} (Crypto runs from its own data files: <code>python run_crypto.py</code>.)</div>}
       {ready && (<>
@@ -236,6 +237,6 @@ export default function CryptoPage() {
           {val && val.direction.length === 0 && <div className="mt-3 text-sm text-mute">Run <code>python model_crypto.py</code> to create the scorecard.</div>}
         </details>
       </>)}
-    </Shell>
+    </>
   );
 }
