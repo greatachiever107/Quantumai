@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
+import { setCacheOwner } from "@/lib/api";
 import { authConfigured, supabaseBrowser } from "@/lib/supabase/client";
 
 /** Shows the signed-in email and a Sign out button. Renders nothing when auth isn't configured (local dev). */
@@ -11,8 +12,8 @@ export default function UserMenu() {
   useEffect(() => {
     if (!authConfigured) return;
     const sb = supabaseBrowser();
-    sb.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? null));
-    const { data: sub } = sb.auth.onAuthStateChange((_e, s) => setEmail(s?.user?.email ?? null));
+    sb.auth.getUser().then(({ data }) => { setEmail(data.user?.email ?? null); setCacheOwner(data.user?.id ?? null); });
+    const { data: sub } = sb.auth.onAuthStateChange((_e, s) => { setEmail(s?.user?.email ?? null); setCacheOwner((s as { user?: { id?: string } } | null)?.user?.id ?? null); });
     return () => sub.subscription.unsubscribe();
   }, []);
   if (!authConfigured || !email) return null;

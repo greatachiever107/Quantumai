@@ -112,9 +112,18 @@ class CandlesResponse(BaseModel):
     candles: list[Candle]
 
 
+_px_cache: dict = {"key": None, "df": None}
+
+
 def prices():
+    """Daily price history. Parsed once and reused until the file changes. Callers must not modify the frame in place."""
     f = ROOT / "data/stocks.csv"
-    return pd.read_csv(f, parse_dates=["Date"]) if f.exists() else None
+    if not f.exists():
+        return None
+    key = (str(f), f.stat().st_mtime_ns)
+    if _px_cache["key"] != key:
+        _px_cache.update(key=key, df=pd.read_csv(f, parse_dates=["Date"]))
+    return _px_cache["df"]
 
 
 def regime(ticker, daily_vol, px):
@@ -642,7 +651,7 @@ _kenya = {"at": 0.0, "items": [], "status": []}
 
 def kenya_fetch(url):
     import httpx
-    r = httpx.get(url, timeout=15, follow_redirects=True, headers={"User-Agent": "QuantumAI/0.1 (private research dashboard)"})
+    r = httpx.get(url, timeout=8, follow_redirects=True, headers={"User-Agent": "QUANTORA/0.1 (research dashboard)"})
     r.raise_for_status()
     return r.text[:2_000_000]
 
@@ -678,14 +687,18 @@ def kenya_news(limit: int = Query(30, ge=1, le=100), business_only: bool = True)
     base = {"source": "Public RSS feeds of Kenyan publishers (headline + link only)",
             "note": "Headlines link to the original publisher. Business relevance is a simple keyword filter. Feeds can be unavailable."}
     if time.time() - _kenya["at"] > 1800:
-        items, status = [], []
-        for name, url in KENYA_FEEDS:
+        def one(feed):
+            name, url = feed
             try:
                 got = parse_rss(kenya_fetch(url), name)
-                status.append({"name": name, "ok": bool(got), "count": len(got), "error": None if got else "no items found"})
-                items += got
+                return got, {"name": name, "ok": bool(got), "count": len(got), "error": None if got else "no items found"}
             except Exception as e:                                   # one broken feed must not hide the others
-                status.append({"name": name, "ok": False, "count": 0, "error": str(e)[:100]})
+                return [], {"name": name, "ok": False, "count": 0, "error": str(e)[:100]}
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=max(1, len(KENYA_FEEDS))) as pool:
+            results = list(pool.map(one, KENYA_FEEDS))           # parallel, order preserved
+        items = [i for got, _ in results for i in got]
+        status = [st for _, st in results]
         seen, uniq = set(), []
         for i in sorted(items, key=lambda x: x["published_at"] or "", reverse=True):
             key = re.sub(r"\W+", "", i["title"].lower())

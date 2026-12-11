@@ -34,16 +34,36 @@ function check(r: Response, path: string) {
   if (!r.ok) throw new Error(`${path} returned ${r.status}`);
 }
 
+// Responses are reused for 2 minutes, so moving between pages doesn't re-download the same data. Data is daily, so this is safe.
+const TTL_MS = 120_000;
+const cache = new Map<string, { at: number; data: unknown }>();
+const inflight = new Map<string, Promise<unknown>>();
+let owner: string | null = null;
+export function clearApiCache() { cache.clear(); inflight.clear(); }
+/** Call when the signed-in user changes so one person's cached data is never shown to the next. */
+export function setCacheOwner(id: string | null) { if (id !== owner) { owner = id; clearApiCache(); } }
+
 export async function get<T>(path: string): Promise<T> {
-  const r = await fetch(`${API}/api/v1${path}`, { cache: "no-store", headers: await headers() });
-  check(r, path);
-  return r.json();
+  const hit = cache.get(path);
+  if (hit && Date.now() - hit.at < TTL_MS) return hit.data as T;
+  const running = inflight.get(path);
+  if (running) return running as Promise<T>;
+  const p = (async () => {
+    const r = await fetch(`${API}/api/v1${path}`, { cache: "no-store", headers: await headers() });
+    check(r, path);
+    const data = await r.json();
+    cache.set(path, { at: Date.now(), data });
+    return data;
+  })().finally(() => inflight.delete(path));
+  inflight.set(path, p);
+  return p as Promise<T>;
 }
 export async function put<T>(path: string, body: unknown): Promise<T> {
   const r = await fetch(`${API}/api/v1${path}`, {
     method: "PUT", headers: await headers({ "Content-Type": "application/json" }), body: JSON.stringify(body),
   });
   check(r, path);
+  cache.delete(path);                                  // a saved change must show up on the next read
   return r.json();
 }
 
