@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Landmark, Link2, Newspaper, Percent } from "lucide-react";
-import Shell from "@/components/Shell";
+import { PageStatus } from "@/components/DashboardChrome";
 import Title from "@/components/Title";
 import { get } from "@/lib/api";
 import { timeAgo } from "@/lib/ui";
@@ -39,7 +39,8 @@ export default function Kenya() {
   useEffect(() => { setNews(null); get<KNews>(`/kenya/news?limit=30&business_only=${!all}`).then(setNews).catch(() => {}); }, [all]);
   const pref = ["USD", "EUR", "GBP", "JPY", "UGX", "TZS", "RWF", "ZAR"].map((c) => kes?.items.find((i) => i.currency === c)).filter((x): x is NonNullable<typeof x> => Boolean(x));
   return (
-    <Shell mode="live" asOf={null}>
+    <>
+      <PageStatus mode={ind && ind.data_mode !== "none" ? ind.data_mode : kes ? kes.data_mode : ""} />
       {ind && ind.data_mode !== "none" && (
         <div className="card tone-up">
           <Title icon={Percent} tone="up">Key Kenyan rates</Title>
@@ -115,6 +116,6 @@ export default function Kenya() {
         redistributing them needs a licence from the NSE. For live and historical NSE prices, use the exchange&apos;s own website or your broker.
         <div className="mt-2 text-xs text-mute">Educational only &mdash; not financial advice.</div>
       </div>
-    </Shell>
+    </>
   );
 }

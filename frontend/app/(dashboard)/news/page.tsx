@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Newspaper } from "lucide-react";
 import NewsList from "@/components/NewsList";
-import Shell from "@/components/Shell";
+import { PageStatus } from "@/components/DashboardChrome";
 import Title from "@/components/Title";
 import { NewsResp, get } from "@/lib/api";
 
@@ -20,7 +20,8 @@ export default function News() {
   }).filter((i): i is NonNullable<typeof i> => i !== null && (!sent || i.sentiment === sent)), [d, tk, sent]);
   const sel = "rounded-lg border border-line bg-bg/60 px-2 py-1.5 text-sm outline-none";
   return (
-    <Shell mode={d ? (d.data_mode === "none" ? "live" : "live") : ""} asOf={null}>
+    <>
+      <PageStatus mode={d?.data_mode ?? ""} />
       {err && <div className="card text-down">Cannot reach the API ({err}).</div>}
       <div className="card tone-info">
         <div className="mb-3 flex flex-wrap items-center gap-3">
@@ -41,6 +42,6 @@ export default function News() {
             {d.stale && " Showing the last successful update because the provider is temporarily unavailable."}
           </div>)}
       </div>
-    </Shell>
+    </>
   );
 }

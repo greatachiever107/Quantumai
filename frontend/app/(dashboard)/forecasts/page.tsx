@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { TrendingUp } from "lucide-react";
-import Shell from "@/components/Shell";
+import { PageStatus } from "@/components/DashboardChrome";
 import Title from "@/components/Title";
 import { Forecast, ForecastsResp, ListResp, Row, get } from "@/lib/api";
 import { Badge, pct } from "@/lib/ui";
@@ -30,7 +30,8 @@ export default function Forecasts() {
     });
   }, [d, key, desc, q, onlyEarn]);
   return (
-    <Shell mode={d?.data_mode ?? ""} asOf={d?.as_of ?? null}>
+    <>
+      <PageStatus mode={d?.data_mode ?? ""} asOf={d?.as_of ?? null} />
       {err && <div className="card text-down">Cannot reach the API ({err}).</div>}
       <div className="card tone-brand">
         <div className="mb-3 flex flex-wrap items-center gap-3">
@@ -60,6 +61,6 @@ export default function Forecasts() {
         </div>
         <div className="mt-3 text-xs text-mute">{d?.note} Click a column header to sort. &#9733; = earnings inside the 5-day window. Trend and 3M price describe the past, not the future.</div>
       </div>
-    </Shell>
+    </>
   );
 }

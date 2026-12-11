@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import LineChart, { Series } from "@/components/LineChart";
-import Shell from "@/components/Shell";
+import { PageStatus } from "@/components/DashboardChrome";
 import { Row, get } from "@/lib/api";
 
 type Resp = { data_mode: string; note?: string; results: Row[]; equity: Record<string, { time: string; value: number }[]> };
@@ -17,7 +17,8 @@ export default function Backtesting() {
   const cols: [string, string][] = [["cagr_pct", "CAGR %"], ["volatility_pct", "Volatility %"], ["sharpe", "Sharpe"],
     ["max_drawdown_pct", "Max drawdown %"], ["worst_day_pct", "Worst day %"], ["avg_annual_turnover", "Turnover/yr"], ["growth_of_1", "Growth of $1"]];
   return (
-    <Shell mode={d?.data_mode === "none" ? "" : "live"} asOf={null}>
+    <>
+      <PageStatus mode={d?.data_mode ?? ""} />
       {err && <div className="card text-down">Cannot reach the API ({err}).</div>}
       <div className="card tone-brand">
         <div className="mb-1 text-lg font-semibold">Position sizing backtest</div>
@@ -35,6 +36,6 @@ export default function Backtesting() {
           <div className="mt-3 text-xs text-mute">{d.note}</div>
           <div className="mt-1 text-xs text-mute">Past performance of a backtest is not evidence of future results. Educational only.</div>
         </div>)}
-    </Shell>
+    </>
   );
 }

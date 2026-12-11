@@ -80,6 +80,8 @@ export default function Shell({ children, mode, asOf, tickers = [], onPick = () 
           <div className="ml-auto flex items-center gap-3 text-xs">
             {mode === "demo"
               ? <span className="rounded-full bg-warn/20 px-3 py-1 font-semibold text-warn">DEMO DATA - not real</span>
+              : mode === "none"
+              ? <span className="rounded-full bg-fg/10 px-3 py-1 font-medium text-fg2">No data available</span>
               : mode === ""
               ? <span className="flex items-center gap-1.5 rounded-full bg-warn/15 px-3 py-1 font-medium text-warn"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-warn" />Waiting for data...</span>
               : <span className="flex items-center gap-1.5 rounded-full bg-up/15 px-3 py-1 font-medium text-up"><span className="h-1.5 w-1.5 rounded-full bg-up" />Project data</span>}

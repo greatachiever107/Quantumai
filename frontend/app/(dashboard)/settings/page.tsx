@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import Shell from "@/components/Shell";
+import { PageStatus } from "@/components/DashboardChrome";
 import ProfileCard from "@/components/auth/ProfileCard";
 import Button from "@/components/ui/Button";
 import { API, Row, get } from "@/lib/api";
@@ -17,7 +17,8 @@ export default function Settings() {
     get<{ items: Row[] }>("/sources").then((r) => setSrc(r.items)).catch(() => {});
   }, []);
   return (
-    <Shell mode={h?.mode === "demo" ? "demo" : "live"} asOf={null}>
+    <>
+      <PageStatus mode={h?.mode ?? ""} />
       <ProfileCard />
       <div className="card tone-brand">
         <div className="mb-2 text-lg font-semibold">System status</div>
@@ -56,6 +57,6 @@ export default function Settings() {
         rescore forecasts and rebuild everything. This page and the dashboard then show the new numbers.
         <div className="mt-3 text-xs text-mute">Login, per-user preferences, timezone and notification settings arrive with the deployment step.</div>
       </div>
-    </Shell>
+    </>
   );
 }

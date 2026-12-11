@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import Shell from "@/components/Shell";
+import { PageStatus } from "@/components/DashboardChrome";
 import { ForecastsResp, ListResp, get } from "@/lib/api";
 
 export default function Portfolio() {
@@ -31,7 +31,8 @@ export default function Portfolio() {
   const wAvg = rows.reduce((a, r) => a + r.w * r.f.forecast_vol_ann_pct, 0);
   const $ = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 0 });
   return (
-    <Shell mode={fc?.data_mode ?? ""} asOf={fc?.as_of ?? null}>
+    <>
+      <PageStatus mode={fc?.data_mode ?? ""} asOf={fc?.as_of ?? null} />
       {err && <div className="card text-down">Cannot reach the API ({err}).</div>}
       <div className="card border-warn/40 text-sm text-warn tone-warn">SIMULATED PORTFOLIO &mdash; a planning tool. No orders are placed and no broker is connected. Prices are end-of-day closes.</div>
       <div className="card tone-brand">
@@ -59,6 +60,6 @@ export default function Portfolio() {
           Risk share = weight &times; forecast vol, an approximation that ignores correlations. The backtest showed this lowers volatility but not
           necessarily improves returns. Educational only &mdash; not financial advice.</div>
       </div>
-    </Shell>
+    </>
   );
 }

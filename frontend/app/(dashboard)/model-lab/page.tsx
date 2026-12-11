@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import Shell from "@/components/Shell";
+import { PageStatus } from "@/components/DashboardChrome";
 import { ListResp, Row, get } from "@/lib/api";
 
 function Table({ rows, first }: { rows: Row[]; first: string }) {
@@ -23,7 +23,8 @@ export default function ModelLab() {
       .then(([a, b, c]) => { setSum(a); setBy(b); setTrk(c); }).catch((e) => setErr(e.message));
   }, []);
   return (
-    <Shell mode="live" asOf={null}>
+    <>
+      <PageStatus mode={sum?.data_mode ?? ""} />
       {err && <div className="card text-down">Cannot reach the API ({err}).</div>}
       <div className="card tone-brand">
         <div className="mb-2 flex items-center gap-2 text-lg font-semibold">Production model <span className="rounded bg-ai/15 px-2 py-0.5 text-xs font-normal text-ai">Ensemble v3</span></div>
@@ -39,6 +40,6 @@ export default function ModelLab() {
       <div className="card tone-ai"><div className="mb-2 font-semibold">Average error by stock</div><Table rows={by?.items ?? []} first="Ticker" /></div>
       <div className="card tone-warn"><div className="mb-2 font-semibold">Forecast tracking</div><Table rows={trk?.items ?? []} first="source" />
         <div className="mt-2 text-xs text-mute">{trk?.note}</div></div>
-    </Shell>
+    </>
   );
 }
