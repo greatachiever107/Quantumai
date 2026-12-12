@@ -11,6 +11,7 @@ otherwise ACCESS_KEY (shared key) applies; with neither set the API is open (loc
 import json
 import logging
 import os
+import collections
 import html
 import re
 import secrets
@@ -39,8 +40,12 @@ DEFAULT_WL = ["AAPL", "MSFT", "NVDA", "AMZN", "TSLA", "JPM", "V", "WMT", "XOM", 
 RANGES = {"1M": 21, "3M": 63, "6M": 126, "1Y": 252, "5Y": 1260, "ALL": None}
 
 log = logging.getLogger("quantora.api")
-app = FastAPI(title="StockAI API", version="0.1.0")
-ACCESS_KEY = os.getenv("ACCESS_KEY", "")      # set on the server to make the API private
+ACCESS_KEY = os.getenv("ACCESS_KEY", "")      # legacy shared key (used only when Supabase auth is not configured)
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+# Interactive docs list every endpoint, so they are on only for open local use (or ENABLE_DOCS=1).
+_docs_on = os.getenv("ENABLE_DOCS") == "1" or not (sbauth.enabled() or ACCESS_KEY)
+app = FastAPI(title="QUANTORA API", version="0.1.0",
+              docs_url="/docs" if _docs_on else None, redoc_url=None, openapi_url="/openapi.json" if _docs_on else None)
 
 
 async def gate(request: Request, call_next):
@@ -63,7 +68,50 @@ async def gate(request: Request, call_next):
     return await call_next(request)
 
 
-app.middleware("http")(gate)               # added BEFORE CORS so CORS headers also reach 401 replies
+RATE_LIMIT = int(os.getenv("RATE_LIMIT_PER_MIN", "240"))          # per client IP; 0 turns it off
+_hits: dict[str, collections.deque] = {}
+
+
+def _client_ip(request: Request) -> str:
+    fwd = request.headers.get("x-forwarded-for", "")
+    return fwd.split(",")[0].strip() or (request.client.host if request.client else "unknown")
+
+
+def _allow(ip: str) -> bool:
+    """Sliding one-minute window. In-memory, which suits a single small instance."""
+    limit = int(os.getenv("RATE_LIMIT_PER_MIN", str(RATE_LIMIT)))
+    if limit <= 0:
+        return True
+    now = time.time()
+    if len(_hits) > 5000:
+        _hits.clear()
+    q = _hits.setdefault(ip, collections.deque())
+    while q and q[0] < now - 60:
+        q.popleft()
+    if len(q) >= limit:
+        return False
+    q.append(now)
+    return True
+
+
+async def hardening(request: Request, call_next):
+    """Rate limit, log failures and slow calls (never tokens or query strings) and add security headers."""
+    start, path = time.perf_counter(), request.url.path
+    if path.startswith("/api/v1") and path != "/api/v1/health" and request.method != "OPTIONS" and not _allow(_client_ip(request)):
+        return JSONResponse({"detail": "too many requests"}, status_code=429, headers={"Retry-After": "60"})
+    resp = await call_next(request)
+    ms = (time.perf_counter() - start) * 1000
+    if resp.status_code >= 500 or ms > 2000:
+        log.warning("%s %s -> %s in %.0f ms", request.method, path, resp.status_code, ms)
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Referrer-Policy"] = "no-referrer"
+    if path.startswith("/api/v1"):
+        resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+app.middleware("http")(gate)
+app.middleware("http")(hardening)               # added BEFORE CORS so CORS headers also reach 401 replies
 app.add_middleware(CORSMiddleware,
                    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(","),
                    allow_methods=["GET", "PUT"], allow_headers=["*"])
@@ -147,15 +195,26 @@ def demo_series(ticker, n=300):
                          "Volume": rng.integers(1_000_000, 5_000_000, n).astype(float)})
 
 
+def _files_found() -> dict:
+    return {"forecast": (P / "volatility_forecast.csv").exists(),
+            "prices": (ROOT / "data/stocks.csv").exists(),
+            "tracking": (T / "tracking_summary.csv").exists(),
+            "model_summary": (P / "model_volatility_v3_summary.csv").exists()}
+
+
 @app.get("/api/v1/health")
 def health():
-    files = {"forecast": (P / "volatility_forecast.csv").exists(),
-             "prices": (ROOT / "data/stocks.csv").exists(),
-             "tracking": (T / "tracking_summary.csv").exists(),
-             "model_summary": (P / "model_volatility_v3_summary.csv").exists()}
-    return {"status": "ok", "project_dir": str(ROOT), "files_found": files,
-            "mode": "live-data" if files["forecast"] else "demo", "news_configured": bool(NEWS_KEY or FINNHUB_KEY),
+    """Public liveness check (used by the host). Deliberately minimal: no paths or configuration."""
+    return {"status": "ok", "mode": "live-data" if _files_found()["forecast"] else "demo",
             "crypto_data": (ROOT / "output/crypto/crypto_forecast.csv").exists()}
+
+
+@app.get("/api/v1/status")
+def status():
+    """Detailed system status for signed-in users. Never includes server paths."""
+    files = _files_found()
+    return {"status": "ok", "mode": "live-data" if files["forecast"] else "demo", "files_found": files,
+            "news_configured": bool(NEWS_KEY or FINNHUB_KEY)}
 
 
 @app.get("/api/v1/forecasts", response_model=ForecastsResponse)
@@ -620,7 +679,9 @@ def fx_kes():
 
 @app.get("/api/v1/fx/kes/raw")
 def fx_kes_raw():
-    """Debug helper: the provider's raw response (truncated), to verify the parser."""
+    """Debug helper: the provider's raw response (truncated). Off unless ENABLE_DEBUG_ENDPOINTS=1."""
+    if os.getenv("ENABLE_DEBUG_ENDPOINTS") != "1":
+        raise HTTPException(404, "Not found")
     try:
         return {"raw": json.dumps(frankfurter_cbk())[:4000]}
     except Exception as e:

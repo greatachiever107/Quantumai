@@ -434,3 +434,46 @@ def test_auth_verify_caches_and_rejects(monkeypatch):
     assert asyncio.run(auth.verify("bad")) is None
     assert auth.bearer("Bearer abc") == "abc" and auth.bearer("bearer  abc ") == "abc"
     assert auth.bearer("Basic abc") is None and auth.bearer("Bearer") is None and auth.bearer(None) is None
+
+
+# ------------------------------------------------------------------ hardening (Phase 6)
+def test_health_is_minimal_and_status_hides_server_paths(tmp_path, monkeypatch):
+    monkeypatch.delenv("SUPABASE_URL", raising=False); monkeypatch.delenv("ACCESS_KEY", raising=False)
+    c, _ = client(tmp_path)
+    h = c.get("/api/v1/health").json()
+    assert set(h) == {"status", "mode", "crypto_data"} and "project_dir" not in str(h) and str(tmp_path) not in str(h)
+    s = c.get("/api/v1/status").json()
+    assert "files_found" in s and str(tmp_path) not in str(s) and "project_dir" not in s
+
+
+def test_debug_endpoint_is_off_unless_enabled(tmp_path, monkeypatch):
+    monkeypatch.delenv("SUPABASE_URL", raising=False); monkeypatch.delenv("ACCESS_KEY", raising=False)
+    c, m = client(tmp_path)
+    monkeypatch.delenv("ENABLE_DEBUG_ENDPOINTS", raising=False)
+    assert c.get("/api/v1/fx/kes/raw").status_code == 404
+    monkeypatch.setenv("ENABLE_DEBUG_ENDPOINTS", "1")
+    monkeypatch.setattr(m, "frankfurter_cbk", lambda: {"ok": 1})
+    assert c.get("/api/v1/fx/kes/raw").status_code == 200
+
+
+def test_docs_only_exposed_when_api_is_open(tmp_path, monkeypatch):
+    monkeypatch.delenv("SUPABASE_URL", raising=False); monkeypatch.delenv("ENABLE_DOCS", raising=False)
+    monkeypatch.setenv("ACCESS_KEY", "secret-passphrase")
+    c, _ = client(tmp_path)
+    assert c.get("/docs").status_code == 404 and c.get("/openapi.json").status_code == 404
+    monkeypatch.delenv("ACCESS_KEY")
+    c, _ = client(tmp_path)
+    assert c.get("/docs").status_code == 200
+
+
+def test_rate_limit_and_security_headers(tmp_path, monkeypatch):
+    monkeypatch.delenv("SUPABASE_URL", raising=False); monkeypatch.delenv("ACCESS_KEY", raising=False)
+    monkeypatch.setenv("RATE_LIMIT_PER_MIN", "3")
+    c, _ = client(tmp_path)
+    codes = [c.get("/api/v1/forecasts").status_code for _ in range(5)]
+    assert codes[:3] == [200, 200, 200] and codes[3:] == [429, 429]
+    r = c.get("/api/v1/forecasts")
+    assert r.status_code == 429 and r.headers["retry-after"] == "60"
+    ok = c.get("/api/v1/health")                                                # health is never rate limited
+    assert ok.status_code == 200 and ok.headers["x-content-type-options"] == "nosniff"
+    assert ok.headers["referrer-policy"] == "no-referrer"
